@@ -24,7 +24,7 @@ out/red-frog
 python3 -m http.server 8000 --bind 127.0.0.1 --directory out/web     # another terminal
 ```
 
-Open <http://localhost:8000>. Use `localhost`, not `127.0.0.1`: the host of the page and the one of the match server must be the same.
+Open <http://localhost:8000>. The page looks for the match server on its own host, port 9443.
 
 With certificates you also need [red-https](https://github.com/DenilsonLab/red-https) (private) next to this folder, and OpenSSL:
 

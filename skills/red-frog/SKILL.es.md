@@ -24,7 +24,7 @@ out/red-frog
 python3 -m http.server 8000 --bind 127.0.0.1 --directory out/web     # en otra terminal
 ```
 
-Abre <http://localhost:8000>. Usa `localhost` y no `127.0.0.1`: la página y el servidor de partidas deben tener el mismo host.
+Abre <http://localhost:8000>. La página busca el servidor de partidas en su mismo host, puerto 9443.
 
 Con certificados necesitas además [red-https](https://github.com/DenilsonLab/red-https) (privado) al lado de esta carpeta, y OpenSSL:
 
