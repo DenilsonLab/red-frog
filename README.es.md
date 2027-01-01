@@ -62,3 +62,7 @@ node tests/e2e.mjs
 ```
 
 La segunda entra con un enlace, sale, juega con desconocidos y usa dos pulgares. La tercera juega una partida entera entre cuatro navegadores, con un corte, clientes hostiles y una jugadora que hace trampas. Necesitan Playwright y red-https. `tests/deploy.mjs` prueba los archivos de `deploy/`, y `tests/load.mjs` llena salas de jugadores.
+
+## Licencia
+
+[MIT](LICENSE). La letra de la página, Jersey, tiene [la suya](web/jersey-license.txt).
