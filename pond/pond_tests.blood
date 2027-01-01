@@ -10,7 +10,7 @@ priv fn with(players: u64) -> Pond {
     p
 }
 
-priv fn press(mut p: Pond, slot: u64, seq: u16, buttons: u8) { p.input(slot, [1, (seq & 255).to_u8(), (seq >> 8).to_u8(), buttons]) }
+priv fn press(mut p: Pond, slot: u64, seq: u16, buttons: u8) { p.input(slot, [1, (seq & 255).to_u8(), (seq >> 8).to_u8(), buttons, (p.steps & 255).to_u8()]) }
 
 /// Steps with every hunter pressing the same.
 priv fn run(mut p: Pond, steps: u64, buttons: u8) {
@@ -26,6 +26,36 @@ priv fn place(mut p: Pond, gold: bool) {
     let b = p.hunters[0].body
     let (x, y) = aim(b)
     p.frogs[0] = Frog { here: true, gold, x, y, rest: 1000, idle: 1000 }
+    p.tick()
+}
+
+test "a net takes what its hunter saw, but not from long ago" {
+    // The frog was under the net until this many steps before it fell.
+    for (gone, told, caught) in [(0u64, 1u64, true), (8, 1, false), (8, 10, true), (20, 22, false), (20, 255, false)] {
+        let p = with(1)
+        place(mut p, false)
+        run(mut p, 20, STILL)
+        let b = p.hunters[0].body
+        for n in 0..25u64 {
+            if n + gone == 24 { p.frogs[0].x += 90 * UNIT }
+            let buttons = if n == 24 - FLIGHT { THROW } else { STILL }
+            let seq = p.hunters[0].ack + 1
+            p.input(0, [1, (seq & 255).to_u8(), (seq >> 8).to_u8(), buttons, ((p.steps + 257 - told) & 255).to_u8()])
+            p.tick()
+        }
+        assert b.x == p.hunters[0].body.x && p.hunters[0].body.swing == FLIGHT
+        assert p.frogs[0].here != caught
+    }
+}
+
+test "two nets never take the same frog" {
+    let p = with(2)
+    p.input(0, [2])
+    p.hunters[1].body = p.hunters[0].body
+    place(mut p, false)
+    run(mut p, 1, THROW)
+    run(mut p, FLIGHT, STILL)
+    assert p.hunters[0].score + p.hunters[1].score == 1
 }
 
 test "a match needs two hunters, and somebody to start it" {

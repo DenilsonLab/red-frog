@@ -24,7 +24,7 @@ The net lands in front of you, where the dashed circle is, and takes one second 
 
 - A red frog is 1 point. A golden one is 3, and it is faster and sees you from farther away.
 - Frogs jump away when you come near, and then rest for a moment. That is the time to throw.
-- One net can catch several frogs.
+- One net can catch several frogs. Half of the body under it is enough, and what counts is what you saw when it fell, also with a slow connection.
 - Rocks, logs, bushes and lanterns are in the way: go around them. Frogs can jump on them, and your net reaches them there.
 - You run on planks, and go slowly among reeds.
 - If there are two whirlpools, one takes you to the other. To use it again, walk out first.

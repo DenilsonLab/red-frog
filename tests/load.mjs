@@ -32,7 +32,7 @@ const began = performance.now();
 const timer = setInterval(() => {
   while (seq < (performance.now() - began) / (1000 / 30)) {
     seq++;
-    for (const [i, ws] of bots.entries()) ws.send(Uint8Array.of(4, 1, seq & 255, seq >> 8, ((seq >> 5) + i) % 16 | 16));
+    for (const [i, ws] of bots.entries()) ws.send(Uint8Array.of(4, 1, seq & 255, seq >> 8, ((seq >> 5) + i) % 16 | 16, seq * 2 & 255));
   }
 }, 5);
 await new Promise((r) => setTimeout(r, seconds * 1000));

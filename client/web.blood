@@ -60,6 +60,10 @@ pub fn web_state(mut c: Client, bytes: [u8]) { c.state(bytes) }
 @export("hunt_move")
 pub fn web_move(mut c: Client, buttons: u32) -> u32 { c.move_((buttons & 255).to_u8()).to_u32() }
 
+/// What the page is showing, to send it with each move.
+@export("hunt_seen")
+pub fn web_seen(c: Client, seen: u32) -> u32 { c.seen(seen).to_u32() }
+
 @export("hunt_draw")
 pub fn web_draw(mut c: Client, mut px: [u32], back: [u32], seen: u32, step: u32, ms: u32) { draw(mut c, mut px, back, seen, step, ms) }
 

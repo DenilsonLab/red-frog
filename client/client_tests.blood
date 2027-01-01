@@ -21,7 +21,7 @@ test "what you see of yourself is what the server will decide" (seed: u64, mut t
         let buttons = t.pick(256).to_u8()
         let seq = c.move_(buttons)
         bodies.push(c.body)
-        moves.push([1, (seq & 255).to_u8(), (seq >> 8).to_u8(), buttons])
+        moves.push([1, (seq & 255).to_u8(), (seq >> 8).to_u8(), buttons, c.seen(256)])
         if n >= 5 { p.input(0, moves[n - 5]) }
         p.tick()
         states.push(state(p, 0))
@@ -62,7 +62,7 @@ test "moves are counted past the limit of their number" {
     p.hunters[0].ack = 65_530
     for _ in 0..20 {
         let seq = c.move_(pond.LEFT)
-        p.input(0, [1, (seq & 255).to_u8(), (seq >> 8).to_u8(), pond.LEFT])
+        p.input(0, [1, (seq & 255).to_u8(), (seq >> 8).to_u8(), pond.LEFT, c.seen(256)])
         p.tick()
     }
     c.state(state(p, 0))
@@ -79,7 +79,7 @@ test "drawing stays inside the canvas, whatever arrives" (seed: u64, mut t: std.
     let c = Client.new()
     for _ in 0..30 {
         let b = state(p, t.pick(8))
-        for _ in 0..t.pick(4) { b[if t.pick(9) == 0 { 2 } else { 12 + t.pick(b.len() - 12) }] = t.pick(256).to_u8() }
+        for _ in 0..t.pick(4) { b[if t.pick(9) == 0 { 2 } else { 13 + t.pick(b.len() - 13) }] = t.pick(256).to_u8() }
         c.state(b)
         let _ = c.move_(t.pick(256).to_u8())
         draw(mut c, mut px.slice_mut(0, size), back, t.pick(300).to_u32(), t.pick(300).to_u32(), t.pick(200).to_u32())
@@ -101,4 +101,72 @@ test "names use letters that the font has" {
     assert capitals("Zoë ab1") == "ZOE AB1"
     assert capitals("àéîñÿ Çßÿ") == "AÉIÑY CSY"
     assert capitals("ÀÁÖÜ") == "AÁOÜ"
+}
+
+/// Where a frog is drawn, `t` / 256 of the way between the last two states.
+priv fn frog_at(c: Client, i: u64, t: u32) -> Option<(i64, i64)> {
+    let (a, f) = (c.old.frogs[i], c.new.frogs[i])
+    if !f.here { return .None }
+    .Some(if a.here { (mix(a.x, f.x, t), mix(a.y, f.y, t)) } else { (f.x, f.y) })
+}
+
+/// A hunter who knows only what the page shows, with `wait` steps for each message to arrive.
+/// Returns the frogs that were seen under the net when it fell, and how many of them got away.
+priv fn hunting(seed: u64, wait: u64) -> (u64, u64) {
+    let p = pond.Pond.new(seed)
+    p.join(0, "Ann")
+    p.join(1, "Ben")
+    let c = Client.new()
+    c.state(state(p, 0))
+    let moves: Vec<Vec<u8>> = []
+    let states: Vec<Vec<u8>> = []
+    let (seen, missed, since) = (0u64, 0u64, 0u32)
+    // Each frog under the net, and the step when the server has to take it.
+    let due: Vec<(u64, u64)> = []
+    for n in 0..1500u64 {
+        since += 1
+        let t = std.num.min(since * 128, 256)
+        let best: i64 = std.i64.MAX
+        let (gx, gy) = (0i64, 0i64)
+        let (nx, ny) = pond.aim(c.body)
+        for i in 0..pond.FROGS {
+            let .Some((x, y)) = frog_at(c, i, t) else { continue }
+            let (dx, dy) = (x - c.body.x, y - c.body.y)
+            if dx * dx + dy * dy < best { best = dx * dx + dy * dy; gx = x; gy = y }
+        }
+        let head: u64 = 0
+        let most: i64 = std.i64.MIN
+        for h in 0..pond.HEADS {
+            let (dx, dy) = pond.along(h, 256)
+            let d = dx * (gx - c.body.x) + dy * (gy - c.body.y)
+            if d > most { most = d; head = h }
+        }
+        let near = (gx - nx) * (gx - nx) + (gy - ny) * (gy - ny) < (12 * pond.UNIT) * (12 * pond.UNIT)
+        let buttons = pond.stick(head) | (if near { pond.THROW } else { 0 })
+        let seq = c.move_(buttons)
+        if c.body.swing == pond.FLIGHT {
+            for i in 0..pond.FROGS {
+                let .Some((x, y)) = frog_at(c, i, t) else { continue }
+                let (dx, dy) = (x - c.body.nx, y - c.body.ny)
+                if dx * dx + dy * dy <= pond.NET * pond.NET { seen += 1; due.push((n + wait, i)) }
+            }
+        }
+        moves.push([1, (seq & 255).to_u8(), (seq >> 8).to_u8(), buttons, c.seen(t)])
+        if n >= wait { p.input(0, moves[n - wait]) }
+        let before = p
+        p.tick()
+        for (when, i) in due { if when == n && !(before.frogs[i].here && !p.frogs[i].here) { missed += 1 } }
+        states.push(state(p, 0))
+        if n >= wait && (n - wait) % 2 == 0 { c.state(states[n - wait]); since = 0 }
+    }
+    (seen, missed)
+}
+
+test "a frog that you see under your net is yours, also far from the server" {
+    for wait in [0u64, 1, 2, 4] {
+        let (seen, missed) = (0u64, 0u64)
+        for s in 0..5u64 { let (a, b) = hunting(s * 7919 + 1, wait); seen += a; missed += b }
+        assert seen > 60
+        assert missed == 0
+    }
 }

@@ -325,13 +325,16 @@ addEventListener("contextmenu", (e) => { if (e.target.closest("#stage") && inRoo
 $("pond").getContext("2d", { alpha: false });
 let last = performance.now(), late = 0, ready = -1;
 
+// How far the frogs are between the last two states, from 0 to 256.
+const between = (now) => Math.min(256, Math.max(0, ((now - stateAt) / (inRoom ? STATE : STEP)) * 256));
+
 const step = () => {
   if (!inRoom) { w.hunt_quiet_step(quiet, client); stateAt = last; return; }
   const keys = held | tapped | (thumb !== null ? THROW : 0);
   const buttons = stick ? stick | (keys & THROW) : keys;
   tapped = 0;
   const n = w.hunt_move(client, buttons);
-  net.send(Uint8Array.of(1, n & 255, n >> 8, buttons));
+  net.send(Uint8Array.of(1, n & 255, n >> 8, buttons, w.hunt_seen(client, between(last))));
   const cool = w.hunt_cool(client);
   if (cool !== ready) { ready = cool; $("throw").style.setProperty("--ready", `${100 - (cool * 100) / 30}%`); }
 };
@@ -353,8 +356,7 @@ const draw = (now) => {
   // Reading below, there is no pond to draw.
   if (!inRoom && scrollY > innerHeight) return;
   dress();
-  const every = inRoom ? STATE : STEP;
-  w.hunt_draw(client, px, W * H, back, W * H, Math.min(256, Math.max(0, ((now - stateAt) / every) * 256)), (late / STEP) * 256, ms);
+  w.hunt_draw(client, px, W * H, back, W * H, between(now), (late / STEP) * 256, ms);
   put($("pond"), px, W, H);
 };
 

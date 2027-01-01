@@ -28,8 +28,9 @@ Un mal mapa estropearía una partida, así que una prueba busca trampas: un siti
 
 ## Puntos que nadie puede falsificar
 
-- Una página envía qué botones se pulsan, y nada más. El servidor mueve a los cazadores, decide qué atrapa cada red, y cuenta. Ningún mensaje dice "tengo 10 puntos".
+- Una página envía qué botones se pulsan y qué paso del estanque está mostrando, y nada más. El servidor mueve a los cazadores, decide qué atrapa cada red, y cuenta. Ningún mensaje dice "tengo 10 puntos".
 - El número del mapa no dice nada de dónde saldrá la próxima rana: salen de dos mitades distintas de la semilla.
+- Lo que ves llega un momento tarde, porque cruza internet, y las ranas corren. Por eso el servidor recuerda los últimos pasos, y una red atrapa lo que su cazador vio debajo. Mira como mucho 400 milisegundos atrás: una página que mienta sobre el momento puede elegir entre esos, pero no inventarse una rana.
 - En `tests/e2e.mjs`, una jugadora llamada Eve envía estados y puntos inventados por su conexión real durante toda una partida. Termina con 0.
 - La tabla solo está durante la partida, y no se guarda nada.
 
@@ -63,7 +64,7 @@ Este juego se podría escribir en cualquiera de ellos, y Rust es el que más se 
 
 | | |
 |---|---|
-| Reglas, mapas y dibujo para el navegador | 219 KB, 73 comprimidos |
+| Reglas, mapas y dibujo para el navegador | 222 KB, 73 comprimidos |
 | Dibujar un fotograma con 8 cazadores | 0,5 ms. Una pantalla de 60 Hz da 16 |
 | Hacer un mapa y pintarlo | 12 ms, una vez por partida |
 | El servidor de partidas, sin nadie jugando | 3,5 MB de memoria |

@@ -28,8 +28,9 @@ A bad map would spoil a match, so a test looks for traps: a place without a way 
 
 ## Points that nobody can forge
 
-- A page sends which buttons are pressed, and nothing else. The server moves the hunters, decides what each net catches, and counts. No message says "I have 10 points".
+- A page sends which buttons are pressed and which step of the pond it is showing, and nothing else. The server moves the hunters, decides what each net catches, and counts. No message says "I have 10 points".
 - The number of the map says nothing about where the next frog will come out: they come from two different halves of the seed.
+- What you see is a moment late, because it crosses the internet, and frogs run. So the server remembers the last steps, and a net takes what its hunter saw under it. It looks back 400 milliseconds at most: a page that lies about the moment can choose among those, and can't invent a frog.
 - In `tests/e2e.mjs`, a player called Eve sends made-up states and points through her real connection during a whole match. She ends with 0.
 - The table is only there during the match, and nothing is stored.
 
@@ -63,7 +64,7 @@ This game could be written in any of them, and Rust comes closest. What Blood do
 
 | | |
 |---|---|
-| Rules, maps and drawing for the browser | 219 KB, 73 compressed |
+| Rules, maps and drawing for the browser | 222 KB, 73 compressed |
 | To draw a frame with 8 hunters | 0.5 ms. A screen of 60 Hz gives 16 |
 | To make a map and paint it | 12 ms, once for each match |
 | The match server, with nobody playing | 3.5 MB of memory |

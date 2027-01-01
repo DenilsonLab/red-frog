@@ -24,7 +24,7 @@ La red cae delante de ti, donde está el círculo de puntos, y tarda un segundo 
 
 - Una rana roja vale 1 punto. Una dorada vale 3, y es más rápida y te ve desde más lejos.
 - Las ranas saltan cuando te acercas, y después descansan un momento. Ese es el momento de lanzar.
-- Una red puede atrapar varias ranas.
+- Una red puede atrapar varias ranas. Basta con medio cuerpo debajo, y cuenta lo que viste cuando cayó, también con una conexión lenta.
 - Las rocas, los troncos, los arbustos y los faroles cortan el paso: rodéalos. Las ranas pueden subirse a ellos, y tu red llega hasta allí.
 - Sobre las tablas corres, y entre los juncos vas despacio.
 - Si hay dos remolinos, uno te lleva al otro. Para usarlo otra vez, sal antes de él.

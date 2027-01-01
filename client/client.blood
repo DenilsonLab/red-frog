@@ -115,6 +115,13 @@ pub fn Client.move_(mut c: Client, buttons: u8) -> u16 {
     c.seq
 }
 
+/// The step of the pond that is on the screen, `t` / 256 of the way between the last two states. The
+/// server decides with it what is under your net.
+pub fn Client.seen(c: Client, t: u32) -> u8 {
+    let gap = (c.new.step.to_u64() + 256 - c.old.step.to_u64()) & 255
+    (c.old.step.to_u64() + (gap * std.num.min(t, 256).to_u64() + 128) / 256 & 255).to_u8()
+}
+
 /// Takes what the server says. Your hunter continues from there, with the moves that the server
 /// hasn't used yet.
 pub fn Client.state(mut c: Client, bytes: [u8]) {
