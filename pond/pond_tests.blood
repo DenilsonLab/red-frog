@@ -1,0 +1,186 @@
+/// The rules, played by made-up hunters.
+namespace pond
+
+priv const STILL: u8 = 0
+
+priv fn with(players: u64) -> Pond {
+    let p = Pond.new(7)
+    for i in 0..players { p.join(i, "P$i") }
+    p
+}
+
+priv fn press(mut p: Pond, slot: u64, seq: u16, buttons: u8) { p.input(slot, [1, (seq & 255).to_u8(), (seq >> 8).to_u8(), buttons]) }
+
+/// Steps with every hunter pressing the same.
+priv fn run(mut p: Pond, steps: u64, buttons: u8) {
+    for _ in 0..steps {
+        for i in 0..SEATS { if p.hunters[i].here { press(mut p, i, p.hunters[i].ack + 1, buttons) } }
+        p.tick()
+    }
+}
+
+/// A single frog, resting for a long time, this far from hunter 0 in the direction they look.
+priv fn place(mut p: Pond, gold: bool) {
+    for i in 0..FROGS { p.frogs[i] = Frog {} }
+    let b = p.hunters[0].body
+    let (x, y) = aim(b)
+    p.frogs[0] = Frog { here: true, gold, x, y, rest: 1000, idle: 1000 }
+}
+
+test "a match needs two hunters, and somebody to start it" {
+    let p = with(1)
+    p.input(0, [2])
+    assert p.phase == WAITING
+    p.join(1, "Beto")
+    run(mut p, 30, STILL)
+    assert p.phase == WAITING
+    p.input(1, [2])
+    assert p.phase == PLAYING && p.left == 2700
+}
+
+test "a match lasts 90 seconds and ends with the results" {
+    let p = with(2)
+    p.input(0, [2])
+    run(mut p, 2699, STILL)
+    assert p.phase == PLAYING
+    run(mut p, 1, STILL)
+    assert p.phase == RESULTS
+    // The one who is still pressing keys doesn't skip the results.
+    p.input(0, [2])
+    assert p.phase == RESULTS
+    run(mut p, 60, STILL)
+    p.hunters[1].score = 5
+    p.input(0, [2])
+    assert p.phase == PLAYING && p.hunters[1].score == 0
+}
+
+test "a green frog is 1 point and a golden one 3" {
+    let p = with(2)
+    p.input(0, [2])
+    place(mut p, false)
+    run(mut p, 1, THROW)
+    run(mut p, FLIGHT, STILL)
+    assert p.hunters[0].score == 1 && !p.frogs[0].here
+    run(mut p, RELOAD, STILL)
+    place(mut p, true)
+    run(mut p, 1, THROW)
+    run(mut p, FLIGHT, STILL)
+    assert p.hunters[0].score == 4
+}
+
+test "out of a match, catches give no points" {
+    let p = with(1)
+    place(mut p, false)
+    run(mut p, 1, THROW)
+    run(mut p, FLIGHT, STILL)
+    assert !p.frogs[0].here && p.hunters[0].score == 0
+}
+
+test "the net takes one second to be ready again" {
+    let b = Body.at(1000, 1000)
+    let throws: u64 = 0
+    for _ in 0..90 {
+        let before = b.cool
+        let _ = b.step(THROW)
+        if b.cool > before { throws += 1 }
+    }
+    assert throws == 3
+}
+
+test "sending more moves doesn't make anybody faster" {
+    let p = with(2)
+    p.hunters[0].body = Body.at(200 * UNIT, 100 * UNIT)
+    p.hunters[1].body = Body.at(200 * UNIT, 200 * UNIT)
+    let seq: u16 = 0
+    for _ in 0..60 {
+        press(mut p, 1, p.hunters[1].ack + 1, RIGHT)
+        for _ in 0..10 { seq += 1; press(mut p, 0, seq, RIGHT) }
+        p.tick()
+    }
+    let gap = p.hunters[0].body.x - p.hunters[1].body.x
+    assert gap >= 0 && gap <= SPEED * SAVED.to_i64()
+}
+
+test "late moves are not lost" {
+    let p = with(1)
+    p.hunters[0].body = Body.at(200 * UNIT, 100 * UNIT)
+    for _ in 0..3 { p.tick() }
+    for s in 1..=4u16 { press(mut p, 0, s, RIGHT) }
+    p.tick()
+    assert p.hunters[0].body.x == 200 * UNIT + 4 * SPEED
+    assert p.hunters[0].ack == 4
+}
+
+test "nobody leaves the pond" (seed: u64, mut t: std.Tape) {
+    let p = with(3)
+    for _ in 0..400 {
+        for i in 0..3u64 { press(mut p, i, p.hunters[i].ack + 1, t.pick(32).to_u8()) }
+        p.tick()
+        for h in p.hunters { if h.here { assert h.body.x >= 0 && h.body.x < WIDTH && h.body.y >= 0 && h.body.y < HEIGHT } }
+        for f in p.frogs { if f.here { assert f.x >= 0 && f.x < WIDTH && f.y >= 0 && f.y < HEIGHT } }
+    }
+}
+
+test "a frog jumps away from a hunter who comes near" {
+    let p = with(1)
+    for i in 0..FROGS { p.frogs[i] = Frog {} }
+    p.hunters[0].body = Body.at(200 * UNIT, 130 * UNIT)
+    p.frogs[0] = Frog { here: true, x: 230 * UNIT, y: 130 * UNIT, rest: 3, idle: 1000 }
+    for _ in 0..30 { p.tick() }
+    assert p.frogs[0].x > 250 * UNIT
+}
+
+test "caught frogs are replaced, more of them with more hunters" {
+    let p = with(2)
+    for i in 0..FROGS { p.frogs[i] = Frog {} }
+    for _ in 0..200 { p.tick() }
+    assert p.frogs_here() == 10
+    for i in 2..SEATS { p.join(i, "Otro") }
+    for _ in 0..200 { p.tick() }
+    assert p.frogs_here() == 22
+}
+
+test "who leaves disappears, and who is cut stays" {
+    let p = with(3)
+    p.leave(1)
+    p.online(2, false)
+    assert !p.hunters[1].here && p.hunters[2].here && !p.hunters[2].online
+}
+
+test "the page reads what the server writes" {
+    let p = with(3)
+    p.input(0, [2])
+    p.online(2, false)
+    run(mut p, 50, RIGHT | DOWN | THROW)
+    p.hunters[1].score = 300
+    let out = std.bytes.Bytes.new()
+    p.write(1, mut out)
+    let .Some(v) = View.read(out.view_of()) else { assert false; return }
+    assert v.phase == PLAYING && v.left == 2650 && v.you == 1 && v.ack == 50
+    for i in 0..SEATS {
+        assert v.hunters[i].here == p.hunters[i].here
+        if !v.hunters[i].here { continue }
+        assert v.hunters[i].body == p.hunters[i].body
+        assert v.hunters[i].score == p.hunters[i].score && v.hunters[i].online == p.hunters[i].online
+        assert v.hunters[i].name() == "P$i"
+    }
+    for i in 0..FROGS {
+        assert v.frogs[i].here == p.frogs[i].here
+        if v.frogs[i].here { assert v.frogs[i].x == p.frogs[i].x && v.frogs[i].y == p.frogs[i].y && v.frogs[i].gold == p.frogs[i].gold }
+    }
+}
+
+test "any bytes are safe for the page and for the server" (seed: u64, mut t: std.Tape) {
+    let p = with(2)
+    let out = std.bytes.Bytes.new()
+    p.write(0, mut out)
+    for _ in 0..200 {
+        let b = out.view_of().to_vec()
+        b.truncate(t.pick(b.len() + 1))
+        for _ in 0..4 { if !b.is_empty() { b[t.pick(b.len())] = t.pick(256).to_u8() } }
+        let v = View.read(b.view_of())
+        assert !(v is .Some(_)) || b.len() > 0
+        p.input(t.pick(2), b.view_of())
+        p.tick()
+    }
+}

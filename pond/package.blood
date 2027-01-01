@@ -1,0 +1,8 @@
+/// The rules of the frog hunt. The server runs them, and the page uses the same code to show your
+/// own moves without waiting for the server.
+Package {
+    name: "pond"
+    version: "0.1.0"
+    deps: []
+    caps: []
+}

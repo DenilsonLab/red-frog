@@ -1,0 +1,345 @@
+/// The rules. Everything is an integer, so the server and every page get the same result.
+/// Distances are in units of 1/16 of a pixel, on a pond of 480 by 270 pixels.
+namespace pond
+
+pub const UNIT: i64 = 16
+pub const WIDTH: i64 = 480 * 16
+pub const HEIGHT: i64 = 270 * 16
+priv const EDGE: i64 = 12 * 16
+
+/// Steps per second.
+pub const RATE: u64 = 30
+pub const SEATS: u64 = 8
+pub const FROGS: u64 = 22
+
+/// The phases of a room.
+pub const WAITING: u8 = 0
+pub const PLAYING: u8 = 1
+pub const RESULTS: u8 = 2
+pub const MATCH: u64 = 90 * 30
+/// Before this, the results can't be skipped.
+priv const ENJOY: u64 = 2 * 30
+
+/// The bits of a move.
+pub const LEFT: u8 = 1
+pub const RIGHT: u8 = 2
+pub const UP: u8 = 4
+pub const DOWN: u8 = 8
+pub const THROW: u8 = 16
+
+/// What a hunter walks in one step.
+pub const SPEED: i64 = 40
+/// The net lands this many steps after it is thrown, and is ready again after `RELOAD`.
+pub const FLIGHT: u64 = 4
+pub const RELOAD: u64 = 30
+pub const REACH: i64 = 34 * 16
+pub const NET: i64 = 20 * 16
+/// `Body.swing` when no net is out.
+pub const REST: u64 = 255
+
+/// The directions: east, south-east, south, and so on.
+priv const DX: [i64; 8] = [256, 181, 0, -181, -256, -181, 0, 181]
+priv const DY: [i64; 8] = [0, 181, 256, 181, 0, -181, -256, -181]
+
+/// `far` in direction `face`.
+pub fn toward(face: u64, far: i64) -> (i64, i64) { (DX[face % 8] * far / 256, DY[face % 8] * far / 256) }
+
+priv fn inside(x: i64, y: i64) -> (i64, i64) {
+    (std.num.clamp(x, EDGE, WIDTH - EDGE), std.num.clamp(y, EDGE, HEIGHT - EDGE))
+}
+
+priv fn far2(ax: i64, ay: i64, bx: i64, by: i64) -> i64 { (ax - bx) * (ax - bx) + (ay - by) * (ay - by) }
+
+/// What changes only with the moves of its hunter. The page runs the same steps.
+@derive(Copy, Eq, Show)
+pub struct Body {
+    pub x: i64,
+    pub y: i64,
+    /// Where they look, from 0 (east) to 7, clockwise.
+    pub face: u64,
+    /// Steps until the net is ready.
+    pub cool: u64,
+    /// Steps since the throw, or `REST`.
+    pub swing: u64,
+    /// Where the net lands.
+    pub nx: i64,
+    pub ny: i64,
+}
+
+pub fn Body.at(x: i64, y: i64) -> Body { Body { x, y, face: 2, cool: 0, swing: REST, nx: 0, ny: 0 } }
+
+/// Where a net thrown now lands.
+pub fn aim(b: Body) -> (i64, i64) {
+    let (x, y) = toward(b.face, REACH)
+    (b.x + x, b.y + y)
+}
+
+priv fn pressed(buttons: u8, bit: u8) -> i64 { if (buttons & bit) != 0 { 1 } else { 0 } }
+
+/// One step with these buttons. Returns whether the net lands in it.
+pub fn Body.step(mut b: Body, buttons: u8) -> bool {
+    let x = pressed(buttons, RIGHT) - pressed(buttons, LEFT)
+    let y = pressed(buttons, DOWN) - pressed(buttons, UP)
+    if x != 0 || y != 0 {
+        b.face = if y == 0 { if x > 0 { 0 } else { 4 } }
+            else if y > 0 { if x > 0 { 1 } else if x == 0 { 2 } else { 3 } }
+            else if x < 0 { 5 } else if x == 0 { 6 } else { 7 }
+        let (dx, dy) = toward(b.face, SPEED)
+        let (nx, ny) = inside(b.x + dx, b.y + dy)
+        b.x = nx
+        b.y = ny
+    }
+    if b.cool > 0 { b.cool -= 1 }
+    if b.swing != REST {
+        b.swing += 1
+        if b.swing > RELOAD / 2 { b.swing = REST }
+    }
+    if (buttons & THROW) != 0 && b.cool == 0 {
+        b.cool = RELOAD
+        b.swing = 0
+        let (tx, ty) = aim(b)
+        b.nx = std.num.clamp(tx, 0, WIDTH - 1)
+        b.ny = std.num.clamp(ty, 0, HEIGHT - 1)
+    }
+    b.swing == FLIGHT
+}
+
+/// Steps that a hunter with a bad connection can recover at once.
+pub const SAVED: u64 = 4
+
+@derive(Copy)
+pub struct Hunter {
+    pub here: bool = false,
+    pub online: bool = false,
+    pub score: u64 = 0,
+    pub body: Body = Body { x: 0, y: 0, face: 2, cool: 0, swing: 255, nx: 0, ny: 0 },
+    /// The number of the last move used.
+    pub ack: u16 = 0,
+    /// UTF-8, `size` bytes of it.
+    pub letters: [u8; 48] = [0; 48],
+    pub size: u64 = 0,
+    priv moves: [u8; 4] = [0; 4],
+    priv seqs: [u16; 4] = [0; 4],
+    priv queued: u64 = 0,
+    priv saved: u64 = 0,
+}
+
+pub fn Hunter.name(h: Hunter) -> str { std.text.from_utf8_slice(h.letters[0..std.num.min(h.size, 48)]) ?? "" }
+
+@derive(Copy)
+pub struct Frog {
+    pub here: bool = false,
+    pub gold: bool = false,
+    pub x: i64 = 0,
+    pub y: i64 = 0,
+    pub face: u64 = 2,
+    /// Steps left of a jump, of `leap` in total.
+    pub air: u64 = 0,
+    priv leap: u64 = 1,
+    priv from_x: i64 = 0,
+    priv from_y: i64 = 0,
+    priv to_x: i64 = 0,
+    priv to_y: i64 = 0,
+    /// Steps before it can flee, and before it jumps for no reason. Without a frog, `rest` is
+    /// what is left until the next one.
+    pub rest: u64 = 0,
+    pub idle: u64 = 60,
+}
+
+/// How high a frog is in its jump, from 0 to 15.
+pub fn Frog.height(f: Frog) -> u64 {
+    if f.air == 0 { return 0 }
+    let done = f.leap - std.num.min(f.air, f.leap)
+    std.num.min(4 * 15 * done * (f.leap - done) / (f.leap * f.leap), 15)
+}
+
+pub struct Pond {
+    pub phase: u8,
+    /// Steps left of the match, or steps since it ended.
+    pub left: u64,
+    pub hunters: [Hunter; 8],
+    pub frogs: [Frog; 22],
+    priv dice: u64,
+    priv steps: u64,
+}
+
+pub fn Pond.new(seed: u64) -> Pond {
+    Pond { phase: WAITING, left: 0, hunters: [Hunter {}; 8], frogs: [Frog {}; 22], dice: (seed & 0xffff_ffff) | 1, steps: 0 }
+}
+
+/// A number from 0 to `n - 1`. Xorshift of 32 bits.
+priv fn Pond.roll(mut p: Pond, n: u64) -> u64 {
+    let d = p.dice
+    d = (d ^ (d << 13)) & 0xffff_ffff
+    d = d ^ (d >> 17)
+    d = (d ^ (d << 5)) & 0xffff_ffff
+    p.dice = d
+    (d >> 3) % n
+}
+
+pub fn Pond.players(p: Pond) -> u64 {
+    let n: u64 = 0
+    for h in p.hunters { if h.here { n += 1 } }
+    n
+}
+
+pub fn Pond.frogs_here(p: Pond) -> u64 {
+    let n: u64 = 0
+    for f in p.frogs { if f.here { n += 1 } }
+    n
+}
+
+pub fn Pond.join(mut p: Pond, slot: u64, name: str) {
+    if slot >= SEATS { return }
+    // Around the middle, apart from each other.
+    let (x, y) = toward(slot * 3, 70 * UNIT)
+    let h = Hunter { here: true, online: true, body: Body.at(WIDTH / 2 + x * 2, HEIGHT / 2 + y) }
+    let raw = std.bytes.of_str(name)
+    if raw.len() <= 48 {
+        for i in 0..raw.len() { h.letters[i] = raw[i] }
+        h.size = raw.len()
+    }
+    p.hunters[slot] = h
+}
+
+pub fn Pond.online(mut p: Pond, slot: u64, yes: bool) {
+    if slot >= SEATS { return }
+    p.hunters[slot].online = yes
+    // The moves of the old connection don't belong to the new one, that counts from 1 again.
+    p.hunters[slot].queued = 0
+    p.hunters[slot].ack = 0
+}
+
+pub fn Pond.leave(mut p: Pond, slot: u64) { if slot < SEATS { p.hunters[slot] = Hunter {} } }
+
+/// A message from a page: `1, number (2 bytes), buttons` is a move, and `2` starts a match.
+/// Anything else is ignored.
+pub fn Pond.input(mut p: Pond, slot: u64, data: [u8]) {
+    if slot >= SEATS || !p.hunters[slot].here { return }
+    if data.len == 1 && data[0] == 2 { p.start() }
+    if data.len == 4 && data[0] == 1 {
+        let q = p.hunters[slot].queued
+        if q >= SAVED { return }
+        p.hunters[slot].seqs[q] = std.bytes.load_u16_le(data, 1)
+        p.hunters[slot].moves[q] = data[3]
+        p.hunters[slot].queued = q + 1
+    }
+}
+
+priv fn Pond.start(mut p: Pond) {
+    if p.phase == PLAYING || p.players() < 2 || (p.phase == RESULTS && p.left < ENJOY) { return }
+    p.phase = PLAYING
+    p.left = MATCH
+    for i in 0..SEATS { p.hunters[i].score = 0 }
+}
+
+pub fn Pond.tick(mut p: Pond) {
+    p.steps += 1
+    // Each step starts with a different hunter, so that nobody always wins a tie.
+    for k in 0..SEATS { p.hunt((p.steps + k) % SEATS) }
+    let wanted = 6 + 2 * p.players()
+    for i in 0..FROGS { p.hop(i, i < wanted) }
+    if p.phase == PLAYING {
+        p.left -= 1
+        if p.left == 0 { p.phase = RESULTS }
+    } else if p.phase == RESULTS && p.left < 60_000 {
+        p.left += 1
+    }
+}
+
+/// Uses the moves that arrived, never more than one per step that went by.
+priv fn Pond.hunt(mut p: Pond, slot: u64) {
+    if !p.hunters[slot].here { return }
+    let h = p.hunters[slot]
+    h.saved = std.num.min(h.saved + 1, SAVED)
+    let used: u64 = 0
+    while used < h.queued && h.saved > 0 {
+        h.saved -= 1
+        h.ack = h.seqs[used]
+        let lands = h.body.step(h.moves[used])
+        used += 1
+        if lands { h.score += p.catches(h.body) }
+    }
+    for i in used..h.queued {
+        h.moves[i - used] = h.moves[i]
+        h.seqs[i - used] = h.seqs[i]
+    }
+    h.queued -= used
+    p.hunters[slot] = h
+}
+
+/// Takes the frogs under the net. Returns the points.
+priv fn Pond.catches(mut p: Pond, b: Body) -> u64 {
+    let points: u64 = 0
+    for i in 0..FROGS {
+        let f = p.frogs[i]
+        if !f.here || far2(f.x, f.y, b.nx, b.ny) > NET * NET { continue }
+        points += if f.gold { 3 } else { 1 }
+        p.frogs[i] = Frog { rest: 30 + p.roll(45) }
+    }
+    if p.phase == PLAYING { points } else { 0 }
+}
+
+/// The distance, squared, to the closest hunter.
+priv fn Pond.danger(p: Pond, x: i64, y: i64) -> i64 {
+    let best = WIDTH * WIDTH
+    for h in p.hunters { if h.here { best = std.num.min(best, far2(x, y, h.body.x, h.body.y)) } }
+    best
+}
+
+priv fn Pond.hop(mut p: Pond, i: u64, wanted: bool) {
+    let f = p.frogs[i]
+    if !f.here {
+        if !wanted { return }
+        if f.rest > 0 { f.rest -= 1 } else { f = p.hatch() }
+    } else if f.air > 0 {
+        f.air -= 1
+        let done = (f.leap - f.air).to_i64()
+        f.x = f.from_x + (f.to_x - f.from_x) * done / f.leap.to_i64()
+        f.y = f.from_y + (f.to_y - f.from_y) * done / f.leap.to_i64()
+        if f.air == 0 {
+            f.rest = if f.gold { 9 + p.roll(8) } else { 16 + p.roll(14) }
+            f.idle = 30 + p.roll(75)
+        }
+    } else {
+        if f.rest > 0 { f.rest -= 1 }
+        if f.idle > 0 { f.idle -= 1 }
+        let fear = (if f.gold { 84 } else { 64 }) * UNIT
+        let scared = p.danger(f.x, f.y) < fear * fear
+        if f.rest == 0 && (scared || f.idle == 0) { f = p.leap(f, scared) }
+    }
+    p.frogs[i] = f
+}
+
+priv fn Pond.hatch(mut p: Pond) -> Frog {
+    let f = Frog { here: true, gold: p.roll(6) == 0, rest: 10, idle: 20 + p.roll(60) }
+    let best: i64 = -1
+    for _ in 0..5 {
+        let x = EDGE + p.roll((WIDTH - 2 * EDGE).to_u64()).to_i64()
+        let y = EDGE + p.roll((HEIGHT - 2 * EDGE).to_u64()).to_i64()
+        let d = p.danger(x, y)
+        if d > best { best = d; f.x = x; f.y = y }
+    }
+    f
+}
+
+/// A jump: away from the hunters if it is scared, or else anywhere.
+priv fn Pond.leap(mut p: Pond, frog: Frog, scared: bool) -> Frog {
+    let f = frog
+    let far = (if f.gold { 74 } else if scared { 52 } else { 30 }) * UNIT
+    let best: i64 = -1
+    for face in 0..8u64 {
+        let (dx, dy) = toward(face, far)
+        let (x, y) = inside(f.x + dx, f.y + dy)
+        // Against the edge it would jump on the spot.
+        if far2(x, y, f.x, f.y) * 4 < far * far { continue }
+        let chance = 60 + p.roll(41).to_i64()
+        let d = if scared { p.danger(x, y) / 100 * chance } else { chance }
+        if d > best { best = d; f.to_x = x; f.to_y = y; f.face = face }
+    }
+    f.from_x = f.x
+    f.from_y = f.y
+    f.leap = if f.gold { 10 } else { 12 }
+    f.air = f.leap
+    f
+}
