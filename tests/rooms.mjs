@@ -30,8 +30,8 @@ const open = async (who, options = {}, query = "") => {
   await page.addInitScript(() => {
     globalThis.sent = [];
     // And to count what sounds.
-    globalThis.sounds = 0;
-    for (const Node of [OscillatorNode, AudioBufferSourceNode]) { const real = Node.prototype.start; Node.prototype.start = function (...a) { globalThis.sounds++; return real.apply(this, a); }; }
+    globalThis.sounds = globalThis.noises = globalThis.basses = 0;
+    for (const Node of [OscillatorNode, AudioBufferSourceNode]) { const real = Node.prototype.start; Node.prototype.start = function (...a) { globalThis.sounds++; if (Node === AudioBufferSourceNode) globalThis.noises++; else if (this.frequency.value < 140) globalThis.basses++; return real.apply(this, a); }; }
     const Real = WebSocket;
     globalThis.WebSocket = class extends Real { send(b) { globalThis.sent.push([...b]); super.send(b); } };
   });
@@ -50,6 +50,58 @@ const raw = (...bytes) => new Promise((ok) => {
   ws.onopen = () => ws.send(Uint8Array.from(bytes.flat()));
   ws.onmessage = (e) => { const b = new Uint8Array(e.data); if (b[0] !== 18) { ws.close(); ok([...b]); } };
 });
+
+// Both use the room for anybody, so they go one after the other.
+const withBots = async () => {
+  const ann = await open("Ann");
+  await ann.click("#quick");
+  await on(ann, "playing", 12_000);
+  const names = (p) => p.$$eval("#scores li span", (all) => all.map((s) => s.textContent));
+  const alone = await names(ann);
+  assert.ok(alone.length === 3 && alone.filter((n) => n.startsWith("Bot ")).length === 2, `${alone}`);
+  await sleep(2500);
+  await shoot(ann, "r-bots");
+  // Ann looks at another tab.
+  await ann.evaluate(() => { Object.defineProperty(document, "hidden", { value: true, configurable: true }); document.dispatchEvent(new Event("visibilitychange")); });
+  const basses = () => ann.evaluate(() => globalThis.basses);
+  const silent = await basses();
+  await sleep(3000);
+  assert.ok(silent > 3 && await basses() === silent, "the music waits while nobody looks");
+  const ben = await open("Ben");
+  await ben.click("#quick");
+  await on(ben, "playing");
+  await ann.waitForFunction(() => document.title === "Ben joined!" && document.getElementById("notice").textContent === "Ben joined");
+  assert.ok(await ann.$eval("#scores .you", (li) => !li.classList.contains("new")), "the rows that were there stay still");
+  await shoot(ann, "r-joined");
+  const both = await names(ann);
+  assert.ok(both.length === 3 && both.filter((n) => n.startsWith("Bot ")).length === 1, `${both}`);
+  await ann.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event("visibilitychange")); });
+  assert.equal(await ann.title(), "Red Frog Hunt");
+  // They leave, so that the next ones don't find them.
+  for (const p of [ann, ben]) { await p.click("#quit"); await p.click("#quit"); await on(p, "menu"); await p.context().close(); }
+};
+const strangers = async () => {
+  const ann = await open("Ann"), ben = await open("Ben", devices["iPhone 13 landscape"]);
+  await ann.click("#quick");
+  await on(ann, "lobby");
+  assert.ok((await text(ann, "wait")).startsWith("Looking for another player") && await ann.isHidden("#start"));
+  await shoot(ann, "r-alone");
+  await ben.tap("#quick");
+  await on(ben, "lobby");
+  await ann.waitForFunction(() => /^0:0?\d/.test(document.getElementById("clock").textContent));
+  await shoot(ben, "r-open-side");
+  await Promise.all([on(ann, "playing", 13_000), on(ben, "playing", 13_000)]);
+  // One touch by mistake doesn't take anybody out of a match.
+  await ben.tap("#quit");
+  assert.equal(await text(ben, "quit"), "Sure?");
+  await sleep(300);
+  assert.equal(await ben.getAttribute("body", "data-screen"), "playing");
+  await shoot(ben, "r-side");
+  await ben.tap("#quit");
+  await on(ben, "menu");
+  await ann.waitForFunction(() => document.querySelectorAll("#scores li").length === 1);
+  await ann.context().close(); await ben.context().close();
+};
 
 const checks = {
   async "a link puts joining first, and who leaves gets the usual menu"() {
@@ -94,27 +146,9 @@ const checks = {
     assert.equal(await first(late), "quick");
     await late.context().close();
   },
-  async "strangers meet, and the match starts and goes on by itself"() {
-    const ann = await open("Ann"), ben = await open("Ben", devices["iPhone 13 landscape"]);
-    await ann.click("#quick");
-    await on(ann, "lobby");
-    assert.ok((await text(ann, "wait")).startsWith("Looking for another player") && await ann.isHidden("#start"));
-    await shoot(ann, "r-alone");
-    await ben.tap("#quick");
-    await on(ben, "lobby");
-    await ann.waitForFunction(() => /^0:0?\d/.test(document.getElementById("clock").textContent));
-    await shoot(ben, "r-open-side");
-    await Promise.all([on(ann, "playing", 13_000), on(ben, "playing", 13_000)]);
-    // One touch by mistake doesn't take anybody out of a match.
-    await ben.tap("#quit");
-    assert.equal(await text(ben, "quit"), "Sure?");
-    await sleep(300);
-    assert.equal(await ben.getAttribute("body", "data-screen"), "playing");
-    await shoot(ben, "r-side");
-    await ben.tap("#quit");
-    await on(ben, "menu");
-    await ann.waitForFunction(() => document.querySelectorAll("#scores li").length === 1);
-    await ann.context().close(); await ben.context().close();
+  async "who comes alone plays with bots until somebody comes, and strangers meet"() {
+    await withBots();
+    await strangers();
   },
   async "two thumbs walk any way and throw at once"() {
     const ann = await open("Ann"), ben = await open("Ben", devices["iPhone 13"]);
@@ -176,11 +210,13 @@ const checks = {
       assert.ok(m[4] === 1 && m[6] >= from && m[6] <= to, `${m}`);
     }
     await ann.keyboard.up("KeyA");
-    const before = await ann.evaluate(() => globalThis.sounds);
+    // The music has begun, and out of a match only a throw or a frog make noise.
+    assert.ok(await ann.evaluate(() => globalThis.basses) > 0, "there is music");
+    const before = await ann.evaluate(() => globalThis.noises);
     await ann.mouse.click(r.left + r.width * .5, r.top + r.height * .9);
     await sleep(400);
     assert.ok((await moves()).some((m) => m[4] & 16), "a click throws");
-    assert.ok(await ann.evaluate(() => globalThis.sounds) > before, "and it sounds");
+    assert.ok(await ann.evaluate(() => globalThis.noises) > before, "and it sounds");
     await shoot(ann, "r-warm");
     // The space bar throws where they walk.
     await ann.keyboard.press("Space");

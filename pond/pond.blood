@@ -231,6 +231,16 @@ pub struct Hunter {
     priv still: u64 = 0,
     /// Who came before has a smaller number.
     priv since: u64 = 0,
+    /// The server plays this one, and the rest is for it: how well, the frog it goes for, its heading,
+    /// whether it walks, the steps until it looks again, and where it was the last time.
+    pub bot: bool = false,
+    priv good: bool = false,
+    priv prey: u64 = 22,
+    priv way: u64 = 0,
+    priv walks: bool = false,
+    priv wait: u64 = 0,
+    priv was_x: i64 = 0,
+    priv was_y: i64 = 0,
 }
 
 pub fn Hunter.name(h: Hunter) -> str { std.text.from_utf8_slice(h.letters[0..std.num.min(h.size, 48)]) ?? "" }
@@ -277,6 +287,8 @@ pub struct Pond {
     /// The seat of who starts the matches of a room for friends.
     pub host: u64,
     priv visits: u64,
+    /// Steps that somebody has been waiting alone.
+    priv alone: u64,
     pub hunters: [Hunter; 8],
     pub frogs: [Frog; 22],
     priv dice: u64,
@@ -290,7 +302,7 @@ pub struct Pond {
 /// Half of the seed is for the maps and the other for the frogs: everybody knows the number of the
 /// map, and with it nobody must know where the next frog comes out.
 pub fn Pond.new(seed: u64) -> Pond {
-    let p = Pond { phase: WAITING, map: Map.plain(0), left: 0, open: false, host: 0, visits: 0, hunters: [Hunter {}; 8], frogs: [Frog {}; 22], dice: (seed & 0xffff_ffff) | 1, next: seed >> 32, steps: 0, past: [Trace {}; 352] }
+    let p = Pond { phase: WAITING, map: Map.plain(0), left: 0, open: false, host: 0, visits: 0, alone: 0, hunters: [Hunter {}; 8], frogs: [Frog {}; 22], dice: (seed & 0xffff_ffff) | 1, next: seed >> 32, steps: 0, past: [Trace {}; 352] }
     // The first numbers of two seeds that look alike also look alike.
     for _ in 0..8 { let _ = p.roll(2) }
     p.turn(p.next % LOOKS)
@@ -303,7 +315,7 @@ priv fn Pond.turn(mut p: Pond, look: u64) {
 }
 
 /// A number from 0 to `n - 1`. Xorshift of 32 bits.
-priv fn Pond.roll(mut p: Pond, n: u64) -> u64 {
+pub fn Pond.roll(mut p: Pond, n: u64) -> u64 {
     let d = p.dice
     d = (d ^ (d << 13)) & 0xffff_ffff
     d = d ^ (d >> 17)
@@ -326,7 +338,13 @@ pub fn Pond.frogs_here(p: Pond) -> u64 {
 
 pub fn Pond.join(mut p: Pond, slot: u64, name: str) {
     if slot >= SEATS { return }
-    if p.players() == 0 { p.host = slot }
+    if p.people() == 0 { p.host = slot }
+    // Nobody disappears from the results.
+    if !p.hunters[slot].bot && p.phase != RESULTS { p.squeeze() }
+    p.seat(slot, name)
+}
+
+pub fn Pond.seat(mut p: Pond, slot: u64, name: str) {
     p.visits += 1
     let h = Hunter { here: true, online: true, body: Body.start(slot), since: p.visits }
     let raw = std.bytes.of_str(name)
@@ -351,7 +369,7 @@ pub fn Pond.leave(mut p: Pond, slot: u64) {
     if slot != p.host { return }
     // Who has been here longest is the next host.
     let first = p.visits + 1
-    for i in 0..SEATS { if p.hunters[i].here && p.hunters[i].since < first { first = p.hunters[i].since; p.host = i } }
+    for i in 0..SEATS { if p.hunters[i].here && !p.hunters[i].bot && p.hunters[i].since < first { first = p.hunters[i].since; p.host = i } }
 }
 
 /// A message from a page: `1, number (2 bytes), buttons, step, aim` is a move:
@@ -359,7 +377,7 @@ pub fn Pond.leave(mut p: Pond, slot: u64) {
 /// the net, or `AHEAD`. And `2` starts a match
 /// if it comes from the host. Anything else is ignored.
 pub fn Pond.input(mut p: Pond, slot: u64, data: [u8]) {
-    if slot >= SEATS || !p.hunters[slot].here { return }
+    if slot >= SEATS || !p.hunters[slot].here || p.hunters[slot].bot { return }
     if data.len == 1 && data[0] == 2 {
         p.hunters[slot].still = 0
         if slot == p.host && !p.open { p.start() }
@@ -420,20 +438,25 @@ pub fn Pond.tick(mut p: Pond) {
     if p.open { p.follow() }
 }
 
-/// What nobody decides in a room for anybody: when a match starts.
+/// What nobody decides in a room for anybody: when a match starts, and when bots play.
 priv fn Pond.follow(mut p: Pond) {
-    let enough = p.players() >= 2
+    let people = p.people()
     if p.phase == WAITING {
-        if !enough { p.left = 0 } else if p.left == 0 { p.left = SOON } else {
+        if p.players() < 2 {
+            p.left = 0
+            p.alone += people
+            if p.alone < LONELY { return }
+            p.invite()
+            p.left = HELLO
+        } else if p.left == 0 { p.left = SOON } else {
             p.left -= 1
             if p.left == 0 { p.begin() }
         }
-    } else if p.phase == RESULTS && p.left >= NEXT {
-        if enough { p.begin() } else {
-            p.renew()
-            p.phase = WAITING
-            p.left = 0
-        }
+        p.alone = 0
+    } else if p.phase == RESULTS && p.left >= NEXT && people > 0 {
+        // Bots are only for who has nobody else.
+        if people > 1 { p.dismiss() } else { p.invite() }
+        p.begin()
     }
 }
 
@@ -441,6 +464,13 @@ priv fn Pond.follow(mut p: Pond) {
 priv fn Pond.hunt(mut p: Pond, slot: u64) {
     if !p.hunters[slot].here { return }
     let h = p.hunters[slot]
+    if h.bot {
+        let (buttons, aimed) = p.think(mut h)
+        // They see the pond as it is now.
+        if h.body.step(p.map, buttons, aimed) { h.score += p.catches(h.body, (p.steps & 255).to_u8()) }
+        p.hunters[slot] = h
+        return
+    }
     h.saved = std.num.min(h.saved + 1, SAVED)
     h.still = std.num.min(h.still + 1, AWAY)
     let used: u64 = 0

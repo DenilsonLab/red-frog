@@ -1,7 +1,7 @@
 // The page: keys and fingers to moves, and the drawing to the screen. The rules, the prediction
 // and every pixel of the pond come from Blood, in hunt.wasm.
 import { connect } from "./red-sync.js";
-import { mute, play, quiet as muted, wake } from "./sound.js";
+import { music, mute, play, quiet as muted, wake } from "./sound.js";
 
 const $ = (id) => document.getElementById(id);
 const W = 480, H = 270, STEP = 1000 / 30, STATE = 1000 / 15, SEATS = 8;
@@ -92,7 +92,11 @@ function listen() {
   if (news & 128 && !calm.matches) $("throw").animate([{ transform: "scale(1.1)" }, { transform: "none" }], { duration: 180, easing: "ease-out" });
 }
 
-const show = (screen) => { if (document.body.dataset.screen !== screen) document.body.dataset.screen = screen; };
+const show = (screen) => {
+  if (document.body.dataset.screen === screen) return;
+  document.body.dataset.screen = screen;
+  music(screen === "playing" ? "match" : "calm");
+};
 const say = (id, words) => { if ($(id).textContent !== words) $(id).textContent = words; };
 
 const PROBLEMS = {
@@ -167,7 +171,7 @@ const net = connect(url.href, {
 
 const nameOf = (i) => new TextDecoder().decode(new Uint8Array(w.memory.buffer, inbox, w.hunt_name(client, i, inbox, 64)));
 const players = () => [...Array(SEATS).keys()].filter((i) => w.hunt_seat(client, i))
-  .map((i) => ({ i, name: nameOf(i), score: w.hunt_score(client, i), you: i === w.hunt_you(client), host: !w.hunt_open(client) && i === w.hunt_host(client), away: w.hunt_seat(client, i) === 2 }));
+  .map((i) => ({ i, name: nameOf(i), score: w.hunt_score(client, i), you: i === w.hunt_you(client), host: !w.hunt_open(client) && i === w.hunt_host(client), away: w.hunt_seat(client, i) === 2, bot: w.hunt_seat(client, i) === 3 }));
 
 // --- The sign ---
 
@@ -176,6 +180,9 @@ const make = ({ i, name, you }) => {
   li.dataset.seat = i;
   li.style.setProperty("--seat", color(look, i));
   li.classList.toggle("you", you);
+  // Only who arrives is seen to arrive: the other rows also go out and in of the list when it changes.
+  li.classList.add("new");
+  li.addEventListener("animationend", () => li.classList.remove("new"));
   [head.width, head.height] = FACE;
   w.hunt_face(face, FACE[0] * FACE[1], look, i);
   put(head, face, ...FACE);
@@ -210,16 +217,32 @@ function table(list, all, points) {
 }
 
 // The sounds of the room: who comes and goes, the last seconds, the start and the end.
-let crowd = 0, second = 0;
+let crowd = new Map(), second = 0;
+const TITLE = document.title;
+// Who waits in another tab sees it in the title of this one.
+const call = (words) => { if (document.hidden) document.title = words; };
+document.addEventListener("visibilitychange", () => { if (!document.hidden) document.title = TITLE; });
+let passing = 0;
+function announce(words) {
+  // What is said about the connection matters more.
+  if ($("notice").textContent && !passing) return;
+  clearTimeout(passing);
+  say("notice", words);
+  passing = setTimeout(() => { passing = 0; if ($("notice").textContent === words) say("notice", ""); }, 2500);
+}
 function tell(phase, before, seconds, all) {
   const was = { lobby: WAITING, playing: PLAYING, results: RESULTS }[before];
+  // Bots come and go without a word.
+  const people = new Map(all.filter((p) => !p.bot).map((p) => [`${p.i} ${p.name}`, p]));
   if (was !== undefined) {
-    if (all.length !== crowd) play(all.length > crowd ? "come" : "gone");
-    if (phase === PLAYING && was !== PLAYING) play("go");
+    const came = [...people].find(([who]) => !crowd.has(who))?.[1], left = [...crowd].find(([who]) => !people.has(who))?.[1];
+    if (came) { play(document.hidden ? "call" : "come"); announce(`${came.name} joined`); call(`${came.name} joined!`); }
+    else if (left) { play("gone"); announce(`${left.name} left`); }
+    if (phase === PLAYING && was !== PLAYING) { play("go"); call("The match started!"); }
     if (phase === RESULTS && was === PLAYING) play(all.some((p) => p.you && p.score > 0 && all.every((q) => q.score <= p.score)) ? "win" : "end");
     if (seconds !== second && seconds > 0 && seconds <= (phase === PLAYING ? 10 : 3)) play("tick");
   }
-  crowd = all.length;
+  crowd = people;
   second = seconds;
 }
 
@@ -242,7 +265,8 @@ function refresh() {
     if (phase === RESULTS) $("scores").replaceChildren(); else table($("scores"), order, phase === PLAYING);
     $("start").disabled = all.length < 2;
     $("start").hidden = $("again").hidden = open || !host?.you;
-    say("wait", open ? (all.length < 2 ? "Looking for another player. Practice while you wait, or share the link." : "The match is about to start.")
+    say("wait", open ? (all.length < 2 ? "Looking for another player, or else bots."
+      : all.some((p) => p.bot) ? "Bots play until people come." : "The match is about to start.")
       : all.length < 2 ? "Waiting for one more player. Share the link."
       : host?.you ? `${all.length} players. Ready to start.` : `Waiting for ${host?.name} to start.`);
     if (phase === RESULTS) {
@@ -253,8 +277,7 @@ function refresh() {
     } else $("ranking").replaceChildren();
   }
   if (phase === RESULTS) {
-    say("next", all.length < 2 ? "Everybody else left."
-      : open ? `Next match in ${Math.max(Math.ceil((NEXT - w.hunt_left(client)) / 30), 0)}` : host?.you ? "" : `Waiting for ${host?.name} to play again.`);
+    say("next", open ? `Next match in ${Math.max(Math.ceil((NEXT - w.hunt_left(client)) / 30), 0)}` : all.length < 2 ? "Everybody else left." : host?.you ? "" : `Waiting for ${host?.name} to play again.`);
   }
   const before = document.body.dataset.screen;
   tell(phase, before, seconds, all);

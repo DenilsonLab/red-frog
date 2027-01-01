@@ -26,9 +26,15 @@ Cada cosa tiene un número limitado de intentos para encontrar su sitio, así qu
 
 Un mal mapa estropearía una partida, así que una prueba busca trampas: un sitio sin salida, una rana a la que no llega ninguna red, un jugador que empieza dentro de algo. Pasó por 320.000 mapas sin encontrar ninguna. También rompimos el generador a propósito, para ver que la prueba se entera.
 
+## Nadie espera solo
+
+En una sala para cualquiera, dos bots juegan con quien llega solo. Viven en las reglas del servidor, en `pond/bots.blood`, y caminan y lanzan con los mismos pasos y el mismo segundo de recarga que las personas. Solo miran el estanque una o dos veces por segundo, y fallan un poco. Los primeros sacaban 54 puntos por partida; ahora uno saca 13 y el otro 5, para que las personas puedan ganar.
+
 ## Sonidos sin archivos
 
 `web/sound.js` hace todos los sonidos en el navegador, con ondas y ruido. Las reglas dicen qué ha pasado, como un lanzamiento o una captura, y la página lo hace sonar. Tu propio lanzamiento suena al momento, sin esperar al servidor.
+
+La música son cuatro compases que dan vueltas, con gotas que cambian cada vez. Tiene más ritmo durante una partida, y se para mientras miras otra pestaña. Está en la misma tonalidad que los sonidos, así que una captura siempre suena afinada.
 
 ## Puntos que nadie puede falsificar
 
@@ -69,7 +75,7 @@ Este juego se podría escribir en cualquiera de ellos, y Rust es el que más se 
 
 | | |
 |---|---|
-| Reglas, mapas y dibujo para el navegador | 225 KB, 73 comprimidos |
+| Reglas, mapas y dibujo para el navegador | 254 KB, 79 comprimidos |
 | Dibujar un fotograma con 8 cazadores | 0,5 ms. Una pantalla de 60 Hz da 16 |
 | Hacer un mapa y pintarlo | 12 ms, una vez por partida |
 | El servidor de partidas, sin nadie jugando | 3,5 MB de memoria |

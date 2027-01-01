@@ -122,11 +122,11 @@ pub fn web_you(c: Client) -> u32 { c.new.you.to_u32() }
 @export("hunt_cool")
 pub fn web_cool(c: Client) -> u32 { c.body.cool.to_u32() }
 
-/// 0: nobody in this seat. 1: somebody. 2: somebody whose connection is cut.
+/// 0: nobody in this seat. 1: somebody. 2: somebody whose connection is cut. 3: a bot.
 @export("hunt_seat")
 pub fn web_seat(c: Client, slot: u32) -> u32 {
     let h = c.new.hunters[slot.to_u64() % pond.SEATS]
-    if !h.here { 0 } else if h.online { 1 } else { 2 }
+    if !h.here { 0 } else if h.bot { 3 } else if h.online { 1 } else { 2 }
 }
 
 @export("hunt_score")
