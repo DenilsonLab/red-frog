@@ -1,6 +1,6 @@
 # The tunnel of Cloudflare: it calls out, so no port of this computer is open for the game.
 [Unit]
-Description=Frog Hunt tunnel
+Description=Red Frog Hunt tunnel
 After=network-online.target
 Wants=network-online.target
 StartLimitIntervalSec=0

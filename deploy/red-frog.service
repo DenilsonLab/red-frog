@@ -1,6 +1,6 @@
 # The match server, behind a tunnel or nginx. It starts again if it ends, but its matches are lost.
 [Unit]
-Description=Frog Hunt match server
+Description=Red Frog Hunt match server
 After=network.target
 StartLimitIntervalSec=0
 

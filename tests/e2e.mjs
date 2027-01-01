@@ -39,9 +39,10 @@ const proxy = net.createServer((a) => {
 
 const browser = await chromium.launch();
 const errors = [];
-const open = async (who, options, query = "", fake) => {
+const open = async (who, options, query = "", fake, before) => {
   const context = await browser.newContext({ ...options, ignoreHTTPSErrors: true });
   const page = await context.newPage();
+  if (before) await page.addInitScript(before);
   // A page only takes a made-up server from before it opens.
   if (fake) await page.routeWebSocket(/:9443/, (ws) => ws.onMessage((m) => { if (m[0] === 1) fake(ws); }));
   page.on("pageerror", (e) => errors.push(`${who}: ${e.message}`));
@@ -76,12 +77,20 @@ try {
   await wrong.context().close();
   console.log("pass room with a code, and a wrong code is explained");
 
+  // Eve cheats. She keeps her real connection to send whatever she wants through it.
+  const eve = await open("Eve", {}, `?room=${code}`, null, () => {
+    const Real = WebSocket;
+    globalThis.WebSocket = class extends Real { constructor(...a) { super(...a); globalThis.wire = this; } };
+  });
+  await eve.click("#join");
+  await screen(eve, "lobby");
+
   // What takes minutes, or many players, said by a made-up server.
   for (const [answer, words] of [
     [(ws) => { ws.send(Buffer.from([17, 0, ...Buffer.from("ABCDEF"), ...Array(16).fill(7)])); setTimeout(() => ws.close({ code: 4003 }), 300); }, "You didn’t play for 5 minutes"],
     [(ws) => ws.send(Buffer.from([19, 6])), "Too many tries"],
   ]) {
-    const page = await open("Eve", {}, "", answer);
+    const page = await open("Max", {}, "", answer);
     await page.click("#create");
     await page.waitForFunction((w) => document.getElementById("problem").textContent.startsWith(w), words, { timeout: 5000 });
     await page.context().close();
@@ -89,7 +98,7 @@ try {
   console.log("pass the page explains why a player is out");
 
   await ann.click("#start");
-  await Promise.all([ann, zoe, lou].map((p) => screen(p, "playing")));
+  await Promise.all([ann, zoe, lou, eve].map((p) => screen(p, "playing")));
   const started = Date.now();
   let playing = true;
   const walk = async (page) => {
@@ -108,6 +117,21 @@ try {
     }
   };
   const walks = [walk(ann), walk(lou), tap(zoe)];
+
+  // Points for herself in every way she can think of. What breaks the protocol of red-sync would
+  // only take her out, so these go as her moves do.
+  const forge = (async () => {
+    for (let i = 0; playing && i < 130; i++) {
+      await eve.evaluate((i) => {
+        const state = new Array(200).fill(99);
+        state.splice(0, 8, 1, 0, 1, 2, 3, 4, 255, 255);
+        const words = (x) => [...new TextEncoder().encode(x)];
+        const all = [state, [1], [3, 99, 99], [18, 3, 255, 255], [17, 255, 255, 255, 255], words("score=999"), words('{"score":999}'), [], [1, 255, 255, 0], [2], [1, 0, 0, 224]];
+        if (globalThis.wire.readyState === 1) globalThis.wire.send(Uint8Array.of(4, ...all[i % all.length]));
+      }, i);
+      await sleep(500);
+    }
+  })();
 
   const hostile = (async () => {
     for (let i = 0; playing && i < 400; i++) {
@@ -136,15 +160,21 @@ try {
 
   await sleep(2000);
   const seen = await Promise.all([ann, zoe, lou].map(scores));
-  assert.equal(seen[0].length, 3);
+  assert.equal(seen[0].length, 4);
+  const points = seen[0].map((x) => Number(x.match(/\d+$/)[0]));
+  assert.deepEqual(points, points.toSorted((a, b) => b - a), "the table is in order");
   await Promise.all([ann, zoe, lou].map((p) => screen(p, "results", 90_000 - (Date.now() - started) + 5000)));
   const took = (Date.now() - started) / 1000;
   assert.ok(took > 86 && took < 94, `${took} s`);
   playing = false;
-  await Promise.all([...walks, hostile]);
+  await Promise.all([...walks, hostile, forge]);
   const ends = await Promise.all([ann, zoe, lou].map((p) => p.$$eval("#ranking li", (l) => l.map((x) => x.textContent))));
   assert.deepEqual(ends[1], ends[0]); assert.deepEqual(ends[2], ends[0]);
   assert.ok(ends[0].reduce((n, x) => n + Number(x.match(/\d+$/)[0]), 0) > 0, "somebody caught a frog");
+  for (const l of [...seen, ...ends]) { const x = l.find((x) => x.startsWith("Eve")); assert.ok(!x || x === "Eve0", `Eve forged ${x}`); }
+  assert.ok(ends[0].includes("Eve0"), "Eve is still there, with nothing");
+  console.log("pass nobody can forge points");
+  for (const p of [ann, zoe, lou]) assert.ok((await scores(p)).length === 0 && await p.isHidden("#sign"), "the table goes away with the match");
   console.log(`pass the three see the same result after ${took.toFixed(0)} s: ${ends[0].join(", ")}; ${await ann.textContent("#winner")}`);
   if (shots) { await ann.screenshot({ path: `${shots}/results.png` }); await zoe.screenshot({ path: `${shots}/results-phone.png` }); }
 

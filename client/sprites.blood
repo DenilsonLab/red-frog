@@ -1,0 +1,356 @@
+/// What is drawn dot by dot. Each letter is an ink: see `Inks.of`.
+namespace client
+
+/// The colors of a drawing. `o` is the outline.
+@derive(Copy)
+priv struct Inks { o: u32 = 0, a: u32 = 0, b: u32 = 0, c: u32 = 0, d: u32 = 0 }
+
+priv fn Inks.of(i: Inks, letter: u8) -> u32 {
+    match letter {
+        'o' => i.o,
+        // The main color, its shade and its light.
+        'a' => i.a,
+        'A' => darker(i.a, 62),
+        'l' => lighter(i.a, 96),
+        // The belly of a frog, or the skin of a hunter.
+        'b' => i.b,
+        'B' => darker(i.b, 40),
+        'p' => blend(i.b, redraw.rgb(226, 88, 84), 90),
+        // Hair.
+        'h' => i.c,
+        'H' => lighter(i.c, 44),
+        // Straw.
+        'y' => i.d,
+        'Y' => lighter(i.d, 110),
+        'z' => darker(i.d, 70),
+        'w' => redraw.rgb(255, 252, 240),
+        'k' => redraw.rgb(30, 20, 28),
+        _ => 0,
+    }
+}
+
+priv fn stamp(mut px: [u32], x: i64, y: i64, art: [str], inks: Inks, flip: bool) {
+    for j in 0..art.len {
+        let row: [u8] = std.bytes.of_str(art[j])
+        for i in 0..row.len {
+            let color = inks.of(row[if flip { row.len - 1 - i } else { i }])
+            if color != 0 { redraw.pixel(mut px, SIZE, x + i.to_i64(), y + j.to_i64(), color) }
+        }
+    }
+}
+
+// --- Frogs ---
+
+const FROG_FRONT: [str; 12] = [
+    "...ooo....ooo...",
+    "..olwko..okwao..",
+    "..oakkaooakkao..",
+    "..oalaaaaaaaao..",
+    ".oalaaaaaaaaaAo.",
+    ".oaokkkkkkkkoAo.",
+    ".oabbbbbbbbbbAo.",
+    ".oobbbbbbbbbboo.",
+    "oaaobbbbbbbboaAo",
+    "oaaaobbbbbboaaAo",
+    "oAaoooBBBBoooaAo",
+    ".ooo..oooo..ooo.",
+]
+
+const FROG_SIDE: [str; 12] = [
+    "..........ooo...",
+    ".........olwko..",
+    "......ooooakkao.",
+    "....oolllaaaaaao",
+    "...ollaaaaaaakko",
+    "..olaaaaaaaabbo.",
+    ".oaaaaaaaaabbo..",
+    ".oaaaooaaabbbo..",
+    "oaaaoaaoaabbo...",
+    "oAaaaaaAoaooao..",
+    ".oAAaaAAoaaooao.",
+    "..ooooooooooooo.",
+]
+
+const FROG_BACK: [str; 12] = [
+    "...ooo....ooo...",
+    "..olaao..oaaao..",
+    "..oaaaaooaaaao..",
+    "..oallaaaaaaAo..",
+    ".oalaaaaaaaaaAo.",
+    ".oalaaaaaaaaaAo.",
+    ".oaaAaaaaaaAaAo.",
+    "ooaaaaaaaaaaaaoo",
+    "oaaoaaAaaAaaoaAo",
+    "oaaaoaaaaaaoaaAo",
+    "oAaaooAAAAooaaAo",
+    ".oooo.oooo.oooo.",
+]
+
+/// In the air.
+const LEAP_FRONT: [str; 13] = [
+    ".ooo........ooo.",
+    "oaao.oo..oo.oaao",
+    ".oaoowkookwooao.",
+    "..oaakkaakkaao..",
+    "...oalaaaaaao...",
+    "...oakkkkkkao...",
+    "...obbbbbbbbo...",
+    "...obbbbbbbbo...",
+    "....obbbbbbo....",
+    "..ooaobBBboaoo..",
+    ".oaao.oooo.oaao.",
+    "oaao........oaao",
+    ".oo..........oo.",
+]
+
+const LEAP_SIDE: [str; 11] = [
+    "..............ooo...",
+    "............oolwko..",
+    "..........ooaaakkao.",
+    "......ooollllaaaaaao",
+    "...ooollaaaaaaaakko.",
+    "..oaaaaaaaaaaabbbo..",
+    ".oaaaaaaaaaabbbboo..",
+    "oaaooAaaabbbbooaaoo.",
+    "oAo.ooooooooo..ooaao",
+    "oao..............oo.",
+    ".o..................",
+]
+
+const LEAP_BACK: [str; 13] = [
+    ".ooo........ooo.",
+    "oaao.oo..oo.oaao",
+    ".oaoolaooaaooao.",
+    "..oaaaaaaaaaao..",
+    "...olaaaaaaao...",
+    "...olaaaaaaAo...",
+    "...oaaaaaaaAo...",
+    "...oaAaaaaAAo...",
+    "....oaaaaaAo....",
+    "..ooaoAAAAoaoo..",
+    ".oaao.oooo.oaao.",
+    "oaao........oaao",
+    ".oo..........oo.",
+]
+
+/// Only the head is over the water.
+const SWIM_FRONT: [str; 6] = [
+    "..ooo....ooo..",
+    ".olwko..okwao.",
+    ".oakkaooakkao.",
+    "oalaaaaaaaaaAo",
+    "oaokkkkkkkkoAo",
+    ".obbbbbbbbbbo.",
+]
+
+const SWIM_SIDE: [str; 6] = [
+    "........ooo...",
+    ".......olwko..",
+    "..ooooooakkao.",
+    ".ollaaaaaaaaao",
+    "olaaaaaaaaakko",
+    "oAaaaaaabbbbo.",
+]
+
+const SWIM_BACK: [str; 6] = [
+    "..ooo....ooo..",
+    ".olaao..oaaao.",
+    ".oaaaaooaaaao.",
+    "olaaaaaaaaaaAo",
+    "oaaAaaaaaaAaAo",
+    ".oaaaaaaaaaAo.",
+]
+
+// --- Hunters. Views: 0 from the front, 1 from the side and 2 from behind ---
+
+const HEAD_FRONT: [str; 13] = [
+    "......oooooo......",
+    "....oohhhhhhoo....",
+    "...ohhHHHhhhhho...",
+    "..ohhHHhhhhhhhho..",
+    "..ohhhhhhhhhhhho..",
+    "..ohhhhhhhhhhhho..",
+    "..ohhbhhhbbhhhho..",
+    "..ohbbbbbbbbbbho..",
+    "..obbkbbbbbkbbBo..",
+    "..obbkbbbbbkbbBo..",
+    "..oopbbbbbbbpBoo..",
+    "...oobbbbbbBBoo...",
+    ".....oooooooo.....",
+]
+
+const HEAD_SIDE: [str; 13] = [
+    "......oooooo......",
+    "....oohhhhhhoo....",
+    "...ohhHHHhhhhho...",
+    "..ohhHHhhhhhhhho..",
+    "..ohhhhhhhhhhhho..",
+    "..ohhhhhhhhhhhho..",
+    "..ohhhhhhhhbhbbo..",
+    "..ohhhhhhbbbbbbo..",
+    "..ohhhBbhbbkbbko..",
+    "..ohhhBbbbbkbbko..",
+    "..oohhhbbbpbbboo..",
+    "...oohhbbbbbBoo...",
+    ".....oooooooo.....",
+]
+
+const HEAD_BACK: [str; 13] = [
+    "......oooooo......",
+    "....oohhhhhhoo....",
+    "...ohhHHHhhhhho...",
+    "..ohhHHhhhhhhhho..",
+    "..ohhhhhhhhhhhho..",
+    "..ohhhhhhhhhhhho..",
+    "..ohhhHhhhhhhhho..",
+    "..ohhhhhhhHhhhho..",
+    "..ohhhhhhhhhhhho..",
+    "..obhhhHhhhhhhbo..",
+    "..oohhhhhhhhhhoo..",
+    "...oohbhhhhbhoo...",
+    ".....oooooooo.....",
+]
+
+/// A band around the forehead.
+const BAND: [str; 3] = [
+    "..oaallaaaaaaaAo..",
+    "..oAaaaaaaaaaAAo..",
+    "..oooooooooooooo..",
+]
+const BAND_KNOT: [str; 6] = [
+    "...oooo...",
+    "..oaaaAo..",
+    "...oAAo...",
+    "..oaooao..",
+    ".oaao.oao.",
+    ".ooo...oo.",
+]
+
+/// A cap, with its peak forwards.
+const CAP_FRONT: [str; 8] = [
+    "......oooooo......",
+    "....ooaalaaaoo....",
+    "...oaallaaaaaAo...",
+    "..oaallaaaaaaAAo..",
+    "..oaaaaaaaaaaaAo..",
+    ".ooAAAAAAAAAAAAoo.",
+    "oaallllaaaaaaaaAAo",
+    ".oooooooooooooooo.",
+]
+const CAP_SIDE: [str; 8] = [
+    "......oooooo.........",
+    "....ooaalaaaoo.......",
+    "...oaallaaaaaAo......",
+    "..oaallaaaaaaAAo.....",
+    "..oaaaaaaaaaaaAo.....",
+    "..oAAAAAAAAAAAAoooo..",
+    "..oooooooolaaaaaaaAo.",
+    "..........ooooooooo..",
+]
+const CAP_BACK: [str; 8] = [
+    "......oooooo......",
+    "....ooaalaaaoo....",
+    "...oaallaaaaaAo...",
+    "..oaallaaaaaaAAo..",
+    "..oaaaaaaaaaaaAo..",
+    "..oaaaooooooaaAo..",
+    "..oAAohhhhhhoAAo..",
+    "..ooo......oooo...",
+]
+
+/// A scarf that covers the hair.
+const SCARF_FRONT: [str; 7] = [
+    "......oooooo......",
+    "....ooaaaaaaoo....",
+    "...oalaaalaaaAo...",
+    "..oaalaaaaaalaAo..",
+    "..oaaaalaaaaaaAo..",
+    "..oAAAAAAAAAAAAo..",
+    "..oooooooooooooo..",
+]
+const SCARF_BACK: [str; 12] = [
+    "......oooooo......",
+    "....ooaaaaaaoo....",
+    "...oalaaalaaaAo...",
+    "..oaalaaaaaalaAo..",
+    "..oaaaalaaaaaaAo..",
+    "..oalaaaaalaaaAo..",
+    "..oAaaaaaaaaaAAo..",
+    "..ooAAaaaaaAAooo..",
+    "....oooaaAooo.....",
+    "....oaaooaaao.....",
+    "...oaao..oaaao....",
+    "...ooo....oooo....",
+]
+
+/// A straw hat, with a ribbon. The same from every side.
+const STRAW: [str; 9] = [
+    "........oooooo........",
+    "......ooyyyyyyoo......",
+    ".....oyYYyyyyyyzo.....",
+    ".....oyYyyyyyyyzo.....",
+    ".....oaallaaaaaAo.....",
+    "..ooooAAAAAAAAAAoooo..",
+    ".oyyYYyyyyyyyyyyyyzzo.",
+    "..oozzyyyyyyyyyyzzoo..",
+    "....oooooooooooooo....",
+]
+
+const BODY: [str; 6] = [
+    "....ooaaaaaaoo....",
+    "...oaallaaaaaAo...",
+    "...oaalaaaaaaAo...",
+    "...oaaaaaaaaAAo...",
+    "....oAAAAAAAAo....",
+    ".....oooooooo.....",
+]
+
+/// On the ground: still, and the two steps.
+const LEGS: [str; 3] = [".....okko.okko....", ".....okko.okko....", "......oo...oo....."]
+const LEGS_LEFT: [str; 3] = [".....okko.okko....", ".....okko..oo.....", "......oo.........."]
+const LEGS_RIGHT: [str; 3] = [".....okko.okko....", "......oo..okko....", "...........oo....."]
+
+// --- Small things ---
+
+const CROWN: [str; 6] = [
+    "o..oo..o.",
+    "yo.oYo.yo",
+    "yyoyYoyyo",
+    "yYyyyyyzo",
+    "oyayyayzo",
+    ".ooooooo.",
+]
+
+const BEE: [str; 4] = [
+    ".ww.w.",
+    "..www.",
+    "okykyo",
+    ".ooo..",
+]
+
+const LANTERN_POST: [str; 24] = [
+    "....oooo.....",
+    "...oaaaao....",
+    "...oooooo....",
+    ".....oo......",
+    "....oooo.....",
+    "...oYYYYo....",
+    "..oYYwwYYo...",
+    "..oYwwwwYo...",
+    "..oyYwwYyo...",
+    "..oyyYYyyo...",
+    "...oyyyyo....",
+    "....oooo.....",
+    "....oaao.....",
+    "....oaao.....",
+    "....oaao.....",
+    "....oaao.....",
+    "....oaao.....",
+    "....oaAo.....",
+    "....oaAo.....",
+    "....oaAo.....",
+    "....oaAo.....",
+    "...ooaAoo....",
+    "...oaaaAo....",
+    "...oooooo....",
+]

@@ -1,6 +1,6 @@
 # The page, behind a tunnel or nginx. Restart it after changing a file or the certificate.
 [Unit]
-Description=Frog Hunt page
+Description=Red Frog Hunt page
 After=network.target
 StartLimitIntervalSec=0
 

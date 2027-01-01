@@ -1,4 +1,4 @@
-# Guía de Frog Hunt
+# Guía de Red Frog Hunt
 
 [English](GUIDE.md) · **Español**
 
@@ -17,10 +17,14 @@ Cómo se juega, cómo arrancarlo en tu ordenador, cómo jugar con amigos y cómo
 
 La red cae delante de ti, donde está el círculo de puntos, y tarda un segundo en estar lista otra vez. El círculo vuelve a salir cuando lo está.
 
-- Una rana verde vale 1 punto. Una dorada vale 3, y es más rápida y te ve desde más lejos.
+- Una rana roja vale 1 punto. Una dorada vale 3, y es más rápida y te ve desde más lejos.
 - Las ranas saltan cuando te acercas, y después descansan un momento. Ese es el momento de lanzar.
 - Una red puede atrapar varias ranas.
-- Una partida dura 90 segundos. Después ves quién ha ganado, y **Play again** (jugar otra vez) empieza otra en la misma sala. **Leave** es salir.
+- Las rocas, los troncos, los arbustos y los faroles cortan el paso: rodéalos. Las ranas pueden subirse a ellos, y tu red llega hasta allí.
+- Sobre las tablas corres, y entre los juncos vas despacio.
+- Si hay dos remolinos, uno te lleva al otro. Para usarlo otra vez, sal antes de él.
+- La tabla del lado tiene los puntos de esta partida, en orden. Desaparece cuando la partida termina.
+- Una partida dura 90 segundos. Después ves quién ha ganado, y **Play again** (jugar otra vez) empieza otra en la misma sala, en otro estanque. **Leave** es salir.
 
 Si se corta tu conexión, tienes 10 segundos para volver, y la página lo intenta sola. No la recargues: te daría un asiento nuevo con 0 puntos. Si pasas 5 minutos sin pulsar nada, pierdes tu asiento.
 
@@ -142,21 +146,21 @@ Antes de hacerlo, ten en cuenta:
 
 ## Cambia el juego
 
-Después de cada cambio, ejecuta `./build.sh`, y arranca otra vez `out/red-frog` y la página. Todos deben recargar la página.
+Después de cada cambio, ejecuta `./build.sh`, y arranca otra vez `out/red-frog` y la página. Todos deben recargar la página: cada archivo se pide con su hash, así que nadie recibe uno antiguo.
 
 | Para tener | En | Cambia | Por |
 |---|---|---|---|
 | Partidas de 60 segundos | `pond/pond.blood` | `MATCH: u64 = 90 * 30` | `MATCH: u64 = 60 * 30` |
-| Ranas verdes de 2 puntos y doradas de 5 | `pond/pond.blood` | `if f.gold { 3 } else { 1 }` | `if f.gold { 5 } else { 2 }` |
+| Ranas rojas de 2 puntos y doradas de 5 | `pond/pond.blood` | `if f.gold { 3 } else { 1 }` | `if f.gold { 5 } else { 2 }` |
 | Más o menos el doble de ranas doradas | `pond/pond.blood` | `p.roll(6) == 0` | `p.roll(3) == 0` |
 | Cazadores más rápidos | `pond/pond.blood` | `SPEED: i64 = 40` | `SPEED: i64 = 60` |
-| Ranas rojas en lugar de verdes | `client/draw.blood` | `c(122, 200, 62), c(196, 240, 130), c(28, 78, 36)` | `c(230, 90, 60), c(255, 170, 140), c(90, 20, 20)` |
+| Ranas verdes en el primer aspecto | `client/theme.blood` | `frog: hex(0xd94e4e)` | `frog: hex(0x7ac83e)` |
+| Mapas con menos cosas en medio | `pond/map.blood` | `let wanted = 6 + dice.roll(4)` | `let wanted = 2 + dice.roll(3)` |
 | Otro texto en un botón | `web/index.html` | `Create a room` | Lo que quieras |
-| Una página más oscura alrededor del estanque | `web/style.css` | `--deep: #1a5c68` | `--deep: #0d3038` |
 
-El color de cada jugador está en dos sitios, y los dos deben ser iguales: `RIBBONS` en `client/draw.blood`, y `RIBBONS` en `web/game.js`.
+Los colores de los cuatro aspectos, también los de los jugadores y los de la página, están en `client/theme.blood`.
 
-`blood test pond/ client/` comprueba las reglas. Si cambias la duración o los puntos, falla donde está escrito el valor antiguo: pon el nuevo en `pond/pond_tests.blood`.
+`blood test pond/ client/ --release` comprueba las reglas. Si cambias la duración o los puntos, falla donde está escrito el valor antiguo: pon el nuevo en `pond/pond_tests.blood`.
 
 Para lo demás, como la red, el número de ranas o el de jugadores, mira las tablas de [la skill](../skills/red-frog/SKILL.es.md). También puede usarla un agente de IA.
 
@@ -170,4 +174,4 @@ Para lo demás, como la red, el número de ranas o el de jugadores, mira las tab
 | "That room is full. It holds 8." (la sala está llena) | Crea otra sala |
 | "Too many tries, or too many rooms. Wait a minute." (demasiados intentos o salas) | Demasiados códigos equivocados o salas desde tu dirección, que quizá compartes con otros. Espera, o mira `--per-address` en [la skill](../skills/red-frog/SKILL.es.md) |
 | "is the port in use?" (¿está ocupado el puerto?) | El programa ya está en marcha en otra terminal |
-| Un nombre con `?` sobre el jugador | Las letras del estanque son solo latinas. El nombre sale bien en la lista de arriba |
+| Un nombre con `?` sobre el jugador | Las letras del estanque son solo latinas. El nombre sale bien en la tabla |

@@ -8,7 +8,46 @@ pub fn web_size() -> u32 { std.mem.size_of<Client>().to_u32() }
 pub fn web_pond_size() -> u32 { std.mem.size_of<pond.Pond>().to_u32() }
 
 @export("hunt_paint")
-pub fn web_paint(mut px: [u32]) { paint(mut px) }
+pub fn web_paint(mut px: [u32], c: Client) { paint(mut px, c.map) }
+
+/// The map that a number makes, without a match.
+@export("hunt_preview")
+pub fn web_preview(mut px: [u32], seed: u32, look: u32) {
+    let m = pond.Map.new(seed.to_u64(), look.to_u64())
+    paint(mut px, m)
+    lanterns(mut px, m)
+}
+
+/// Changes when the pond does.
+@export("hunt_seed")
+pub fn web_seed(c: Client) -> u32 { c.map.seed.to_u32() }
+
+/// Which colors it has.
+@export("hunt_look")
+pub fn web_look(c: Client) -> u32 { c.map.look.to_u32() }
+
+/// The colors of a pond, as `0xBBGGRR`: the ones of the seats, and then the rest.
+@export("hunt_color")
+pub fn web_color(look: u32, which: u32) -> u32 {
+    let t = theme(look.to_u64())
+    let c = match which {
+        8 => t.water,
+        9 => t.leaf,
+        10 => t.wood,
+        11 => t.grass,
+        12 => t.frog,
+        13 => t.belly,
+        14 => t.gold,
+        15 => t.foam,
+        16 => t.ink,
+        _ => t.seats[(which % 8).to_u64()],
+    }
+    c & 0xffffff
+}
+
+/// The head of who has this seat, of 24 by 20.
+@export("hunt_face")
+pub fn web_face(mut px: [u32], look: u32, slot: u32) { portrait(mut px, look.to_u64(), slot.to_u64() % pond.SEATS) }
 
 /// A new room, or back to one.
 @export("hunt_reset")
@@ -26,7 +65,10 @@ pub fn web_draw(mut c: Client, mut px: [u32], back: [u32], seen: u32, step: u32,
 
 /// A pond without hunters, behind the menu.
 @export("hunt_quiet")
-pub fn web_quiet(mut p: pond.Pond, seed: u32) { p = pond.Pond.new(seed.to_u64()) }
+pub fn web_quiet(mut p: pond.Pond, seed: u32, look: u32) {
+    p = pond.Pond.new(seed.to_u64() << 32 | seed.to_u64())
+    p.map = pond.Map.new(seed.to_u64(), look.to_u64())
+}
 
 @export("hunt_quiet_step")
 pub fn web_quiet_step(mut p: pond.Pond, mut c: Client) {
@@ -67,11 +109,4 @@ pub fn web_name(c: Client, slot: u32, mut out: [u8]) -> u32 {
     if out.len < h.size { return 0 }
     for i in 0..h.size { out[i] = h.letters[i] }
     h.size.to_u32()
-}
-
-/// Words with the pixel letters of `redraw`, for the title.
-@export("hunt_text")
-pub fn web_text(mut px: [u32], w: i32, h: i32, x: i32, y: i32, scale: i32, words: [u8], color: u32) {
-    let s = redraw.Size { w: w.to_i64(), h: h.to_i64() }
-    redraw.text(mut px, s, x.to_i64(), y.to_i64(), scale.to_i64(), std.text.from_utf8_slice(words) ?? "", color)
 }

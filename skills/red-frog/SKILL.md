@@ -1,6 +1,6 @@
 ---
 name: red-frog
-description: Use when building, running, testing, changing or deploying Frog Hunt (the red-frog repository), or when making another small multiplayer browser game in Blood with red-sync and redraw from it. Covers its server options, certificates, where the rules, prediction and drawing live, and errors such as "Can't reach the match server", a page stuck on loading, or a hunter that slides back.
+description: Use when building, running, testing, changing or deploying Red Frog Hunt (the red-frog repository), or when making another small multiplayer browser game in Blood with red-sync and redraw from it. Covers its server options, certificates, where the rules, prediction and drawing live, and errors such as "Can't reach the match server", a page stuck on loading, or a hunter that slides back.
 ---
 
 # red-frog
@@ -69,7 +69,10 @@ Certificates are read once, at the start. Rooms live in memory: a restart ends t
 | Rules, constants, frogs, points | `pond/pond.blood` |
 | State as bytes, and its reader | `pond/wire.blood`: `Pond.write`, `View.read` |
 | Prediction and correction of your hunter | `client/client.blood`: `move_`, `state`, `shown` |
-| Every pixel of the pond | `client/draw.blood`: `paint` once, `draw` each frame |
+| The maps: water, things in the way, planks, lilies | `pond/map.blood`: `Map.new` makes one from a number and a look |
+| The pond without anybody | `client/scene.blood`: `paint`, once for each map |
+| Hunters, frogs and everything that moves | `client/draw.blood`: `draw`, each frame. Their drawings are letters in `client/sprites.blood` |
+| Every color, also the ones of the page | `client/theme.blood` |
 | Functions that the page calls | `client/web.blood`, all named `hunt_*` |
 | Options, and the link with red-sync | `server/main.blood` |
 | Screens, keys, touch, texts | `web/game.js`, `web/index.html`, `web/style.css` |
@@ -86,33 +89,34 @@ In `pond/pond.blood` unless another file is named. "Tests" are the ones in `pond
 | Match length | `MATCH`, seconds × 30. Up to 65,535 steps (36 minutes): the clock travels in 16 bits | Tests: 2700, 2699 and 2650. The description in `index.html`, and the time in `tests/e2e.mjs` |
 | Points | `Pond.catches`: `if f.gold { 3 } else { 1 }` | Tests: 1 and 4. `draw.blood` paints `+3` or more in gold |
 | How many are golden | `Pond.hatch`: `p.roll(6) == 0` is 1 of 6 | |
-| Speed of hunters | `SPEED`, per step. 40 is 75 pixels per second | |
+| Speed of hunters | `SPEED`, per step. 40 is 75 pixels per second. `RUN` on planks and `WADE` among reeds | |
+| Things in the way | `Map.scatter` in `map.blood`: `wanted`, and the list of `turn` | Keep the gap of 2 in `m.clear`: with it there is always a path. Run the test of the maps with `--seeds 0:2000` |
+| A new shape of water | `Map.dig`: another number for `shape`, and its planks in `Map.build` | `dice.roll(6)` in `Map.new`. The same test |
 | Recharge of the net | `RELOAD`, up to 255 | `game.js`: `(cool * 100) / 30`. Tests: 3 throws |
-| Size of the net | `NET` | `draw.blood`, in `hunter`: `6 + … * 14 / 4`, where 6 + 14 is the radius in pixels |
+| Size of the net | `NET` | |
 | How frogs flee | `fear` in `Pond.hop`, `far` in `Pond.leap` | |
 | Number of frogs | `wanted` in `Pond.tick`: `6 + 2 * players` | If it goes over 22: `FROGS`, every `[Frog; 22]` and `[Frog {}; 22]`, and `[Seen; 22]` and `[Seen {}; 22]` in `wire.blood`. Up to 128. Tests: 10 and 22 |
 | Play alone, to try things | `p.players() < 2` in `Pond.start` | `game.js`: both `all.length < 2`. Tests: the first one |
 | Time without playing | `AWAY`, seconds × 30: 5 minutes | `game.js`: "5 minutes". Tests: 8999 and 4001 |
 | Fewer players | `server/main.blood`: add `seats: 4` to `red_sync.Limits` | `game.js`: "It holds 8" |
-| More players | As above, and `SEATS`, and every `[Hunter; 8]` and `[Hunter {}; 8]` in `pond.blood` and `wire.blood` | `game.js`: `SEATS`, `RIBBONS`. `draw.blood`: `RIBBONS` and `slot % 8`. More frogs, or they stop growing. `join` puts seats 8 and up on top of the first ones: tried with 12 |
-| Color of a player | `RIBBONS` in `draw.blood` **and** in `game.js` | |
-| Color of frogs, water, lilies | `frog`, `paint` and `lily` in `draw.blood` | The page around it: the variables of `style.css` |
+| More players | As above, and `SEATS`, and every `[Hunter; 8]` and `[Hunter {}; 8]` in `pond.blood` and `wire.blood` | `game.js`: `SEATS`. `theme.blood`: `seats`. `draw.blood`: the numbers 30 and 44, where the hunters and the lanterns end. More frogs, or they stop growing. `join` puts seats 8 and up on top of the first ones: tried with 12 |
+| Color of a player, of frogs, water, wood | `client/theme.blood`, for each of the four looks | |
 | Texts | `index.html`, and `PROBLEMS` and `say(...)` in `game.js` | `tests/e2e.mjs` looks for some of them |
-| Big title | `write("FROG", …)` and `write("HUNT", …)` in `game.js` | Four letters fit in its canvas. Also `<title>` and `<h1>` |
+| Title | `<title>` and `<h1>` in `index.html`, and `share` in `game.js` | The frog on it is `icon.svg` |
 
 ## What must stay equal
 
-- **Rules:** server and `hunt.wasm` from the same build. `Pond.write` and `View.read` change together, byte by byte.
+- **Rules and maps:** server and `hunt.wasm` from the same build. The server sends the number of the map, not the map. `Pond.write` and `View.read` change together, byte by byte.
 - **`web/game.js` repeats values of `pond/`:** the phases, the bits of a move, `SEATS`, 30 steps per second and `RELOAD`. It also takes 15 states per second from red-sync (`STATE`) and up to 4096 bytes for each.
-- **Size of the pond, 480 × 270:** `pond.blood`, `client.blood`, `SIZE` in `draw.blood`, `game.js` and the canvas of `index.html`.
+- **Size of the pond, 480 × 270:** `pond.blood`, `map.blood` (30 × 17 cells of 16), `client.blood`, `SIZE` in `draw.blood`, `game.js` and the canvas of `index.html`.
 - **Lengths of arrays** are numbers and not constants: `FROGS` and `SEATS` don't change them.
 - A function that the page calls needs `@export("hunt_…")`. Records that cross to WebAssembly need `@repr(C) @derive(Copy)`.
 
 ## Test
 
 ```bash
-blood test pond/ client/                               # 20 tests of rules, bytes, prediction and drawing
-NODE_PATH=$(npm root -g) node tests/e2e.mjs            # a 90-second match in three browsers
+blood test pond/ client/ --release                     # 30 tests of rules, bytes, prediction and drawing
+NODE_PATH=$(npm root -g) node tests/e2e.mjs            # a 90-second match in four browsers, one of them cheating
 NODE_PATH=$(npm root -g) node tests/deploy.mjs         # a match through nginx, and the limits; as root, the firewall too
 node tests/load.mjs ws://127.0.0.1:9443 40 8           # 40 full rooms, 8 seconds, against a server with --per-address 0
 ```
@@ -148,5 +152,5 @@ node tests/load.mjs ws://127.0.0.1:9443 40 8           # 40 full rooms, 8 second
 
 - 8 players per room, 256 rooms and 1,000 connections, which are the defaults of red-sync. Names have up to 12 characters, and repeated ones get a number.
 - A cut player has 10 seconds to come back to the same seat. Reloading the page loses it.
-- The font of the pond has only Latin letters: other alphabets show `?` over the player. The list of scores shows them well.
-- Nobody has tried it yet on a real phone, between two computers, or on the internet.
+- The font of the pond has only Latin letters: other alphabets show `?` over the player. The table of scores shows them well.
+- Nobody has tried it yet on a real phone.

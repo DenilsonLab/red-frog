@@ -2,13 +2,14 @@
 
 **English** · [Español](README.es.md)
 
-A frog hunt for 2 to 8 players in the same pond, on a computer or a phone. Written in [Blood](https://blood-lang.org).
+Red Frog Hunt: 2 to 8 players catch frogs in the same pond, on a computer or a phone. Written in [Blood](https://blood-lang.org).
 
-![Three hunters with straw hats among frogs and lily pads](docs/match.png)
+![Eight hunters with nets among red frogs, lily pads and bridges, and the table of points at their side](docs/match.png)
 
-Each player has a net that recharges in a second. A green frog is 1 point, and a golden one, faster, is 3. After 90 seconds, whoever has more points wins. Create a room, share its code, and start when there are at least two.
+Each player has a net that recharges in a second. A red frog is 1 point, and a golden one, faster, is 3. After 90 seconds, whoever has more points wins. Each match is in a new pond, made from a number: rocks, logs and bushes in the way, planks to run on, reeds that slow you down, and whirlpools that take you to the other side. Create a room, share its code, and start when there are at least two.
 
 - [Guide](docs/GUIDE.md): how to play, with friends too, and how to change the game.
+- [How it was made](docs/HOW-IT-WAS-MADE.md): the maps, the points that nobody can forge, and what Blood brings.
 - [Skill](skills/red-frog/SKILL.md): the same for AI agents, and for starting another game from this one.
 
 ## Play
@@ -38,7 +39,7 @@ For other computers, the [guide](docs/GUIDE.md#play-with-friends) has every step
 
 | Folder | What it is |
 |---|---|
-| `pond/` | The rules, the same in the server and in the browser |
+| `pond/` | The rules and the maps, the same in the server and in the browser |
 | `client/` | Prediction and drawing, compiled to WebAssembly |
 | `server/` | The match server |
 | `web/` | The page |
@@ -49,11 +50,11 @@ Each piece is a project that you can use in others: [redraw](https://github.com/
 ## Tests
 
 ```bash
-blood test pond/ client/
+blood test pond/ client/ --release
 ```
 
 ```bash
 node tests/e2e.mjs
 ```
 
-The second one plays a whole match between three browsers, with a cut and hostile clients. It needs Playwright and red-https. `tests/deploy.mjs` tries the files of `deploy/`, and `tests/load.mjs` fills rooms with players.
+The second one plays a whole match between four browsers, with a cut, hostile clients and a player who cheats. It needs Playwright and red-https. `tests/deploy.mjs` tries the files of `deploy/`, and `tests/load.mjs` fills rooms with players.

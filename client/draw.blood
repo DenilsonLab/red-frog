@@ -2,190 +2,219 @@
 namespace client
 
 priv const SIZE: redraw.Size = redraw.Size { w: 480, h: 270 }
+priv const WHITE: u32 = 0xfff0fcff
 
-priv const INK: u32 = 0xff3a3312
-priv const WHITE: u32 = 0xfff2fbfd
-
-priv fn c(r: u32, g: u32, b: u32) -> u32 { redraw.rgb(r, g, b) }
-
-/// The ribbon of the hat of each seat. `web/game.js` has the same ones.
-priv const RIBBONS: [[u32; 3]; 8] = [[214, 62, 62], [44, 92, 196], [240, 240, 232], [126, 62, 168], [240, 130, 30], [24, 24, 32], [236, 104, 168], [20, 140, 120]]
-
-priv fn ribbon(slot: u64) -> u32 { let r = RIBBONS[slot % 8]; c(r[0], r[1], r[2]) }
-
-/// A number that looks random, always the same for the same place.
-@overflow(wrap)
-priv fn speck(x: i64, y: i64) -> u32 {
-    let n = (x * 374761393 + y * 668265263).to_u64()
-    let m = (n ^ (n >> 13)) * 1274126177
-    ((m ^ (m >> 16)) & 0xffff).to_u32()
-}
-
-/// A circle line. With `dashed`, half of it.
-priv fn ring(mut px: [u32], cx: i64, cy: i64, r: i64, color: u32, dashed: bool) {
-    let x = r
-    let y: i64 = 0
-    let e = 1 - r
-    while x >= y {
-        if !dashed || y % 4 < 2 {
-            redraw.pixel(mut px, SIZE, cx + x, cy + y, color)
-            redraw.pixel(mut px, SIZE, cx - x, cy + y, color)
-            redraw.pixel(mut px, SIZE, cx + x, cy - y, color)
-            redraw.pixel(mut px, SIZE, cx - x, cy - y, color)
-            redraw.pixel(mut px, SIZE, cx + y, cy + x, color)
-            redraw.pixel(mut px, SIZE, cx - y, cy + x, color)
-            redraw.pixel(mut px, SIZE, cx + y, cy - x, color)
-            redraw.pixel(mut px, SIZE, cx - y, cy - x, color)
-        }
-        y += 1
-        if e < 0 { e += 2 * y + 1 } else { x -= 1; e += 2 * (y - x) + 1 }
+/// A ring seen from the side, as on the water.
+priv fn ripple(mut px: [u32], x: i64, y: i64, rx: i64, ry: i64, color: u32, t: u32) {
+    let n = std.num.max(rx * 8, 12)
+    let (px0, py0) = (x + rx, y)
+    for k in 1..=n {
+        let a = k * 1024 / n
+        let (qx, qy) = (x + pond.wave(a + 256) * rx / 256, y + pond.wave(a) * ry / 256)
+        // Without repeating points, or they would be brighter.
+        if qx != px0 || qy != py0 { put(mut px, qx, qy, color, t) }
+        px0 = qx
+        py0 = qy
     }
 }
 
-priv fn lily(mut px: [u32], x: i64, y: i64, r: i64, face: u64, flower: bool) {
-    redraw.circle(mut px, SIZE, x + 2, y + 3, r, c(24, 92, 104))
-    redraw.circle(mut px, SIZE, x, y, r, c(50, 112, 58))
-    redraw.circle(mut px, SIZE, x, y, r - 1, c(92, 158, 72))
-    for k in 0..8u64 {
-        let (dx, dy) = pond.toward(k, r - 2)
-        redraw.line(mut px, SIZE, x, y, x + dx, y + dy, c(74, 138, 62))
-    }
-    // The notch: lines of water.
-    let (ax, ay) = pond.toward(face, r + 1)
-    let (bx, by) = pond.toward(face + 1, r + 1)
-    for k in 0..=24i64 {
-        redraw.line(mut px, SIZE, x, y, x + ax + (bx - ax) * k / 48, y + ay + (by - ay) * k / 48, c(36, 124, 130))
-    }
-    if flower {
-        for k in 0..8u64 {
-            let (dx, dy) = pond.toward(k, 5)
-            redraw.circle(mut px, SIZE, x + dx, y + dy, 2, if k % 2 == 0 { c(250, 176, 204) } else { c(238, 128, 170) })
-        }
-        redraw.circle(mut px, SIZE, x, y, 3, c(255, 226, 236))
-        redraw.circle(mut px, SIZE, x, y, 1, c(250, 204, 72))
-    }
-}
-
-/// The part that never moves: the bank, the water and the lilies. Drawn once.
-pub fn paint(mut px: [u32]) {
-    let i: u64 = 0
-    for y in 0..HEIGHT {
-        for x in 0..WIDTH {
-            let edge = std.num.min(std.num.min(x, WIDTH - 1 - x), std.num.min(y, HEIGHT - 1 - y))
-            // The bank goes in and out softly.
-            let (wx, wy) = (x / 12, y / 12)
-            let a = (speck(wx, wy) % 5).to_i64()
-            let b = (speck(wx + 1, wy + 1) % 5).to_i64()
-            let bank = 4 + (a * (12 - (x + y) % 12) + b * ((x + y) % 12)) / 12
-            let grain = speck(x, y)
-            px[i] = if edge < bank - 2 {
-                if grain % 7 == 0 { c(132, 166, 74) } else if grain % 5 == 0 { c(88, 124, 52) } else { c(106, 144, 60) }
-            } else if edge < bank {
-                c(70, 92, 50)
-            } else if edge < bank + 2 {
-                c(112, 190, 176)
-            } else {
-                // Darker towards the middle, in bands mixed by dots.
-                let (ex, ey) = (std.num.min(x, WIDTH - 1 - x), std.num.min(y, HEIGHT - 1 - y))
-                let round = 2 * ex * ey / (ex + ey)
-                let depth = std.num.max(round - bank, 0).to_u32() * 3 + grain % 60
-                if depth < 70 { c(64, 160, 154) } else if depth < 190 { c(52, 146, 146) } else if depth < 330 { c(42, 133, 138) } else { c(36, 124, 130) }
-            }
-            i += 1
+priv fn shade(mut px: [u32], t: Theme, x: i64, y: i64, rx: i64, ry: i64) {
+    for dy in -ry..=ry {
+        for dx in -rx..=rx {
+            if dx * dx * ry * ry + dy * dy * rx * rx <= rx * rx * ry * ry { put(mut px, x + dx, y + dy, t.ink, 84) }
         }
     }
-    lily(mut px, 74, 62, 19, 0, true)
-    lily(mut px, 108, 84, 12, 3, false)
-    lily(mut px, 52, 96, 9, 5, false)
-    lily(mut px, 398, 58, 15, 2, false)
-    lily(mut px, 428, 82, 10, 6, false)
-    lily(mut px, 246, 44, 11, 4, false)
-    lily(mut px, 356, 204, 21, 7, true)
-    lily(mut px, 392, 224, 11, 1, false)
-    lily(mut px, 322, 228, 9, 4, false)
-    lily(mut px, 116, 212, 15, 6, false)
-    lily(mut px, 88, 228, 9, 2, false)
-    lily(mut px, 214, 186, 8, 0, false)
-    // Reeds, in the corners.
-    for k in 0..26i64 {
-        let n = speck(k, 77).to_i64()
-        let x = if k % 2 == 0 { 8 + n % 46 } else { WIDTH - 8 - n % 46 }
-        let y = if k % 4 < 2 { 26 + n / 64 % 12 } else { HEIGHT - 4 - n / 64 % 8 }
-        let tall = 12 + n / 7 % 10
-        redraw.line(mut px, SIZE, x, y, x + n / 3 % 5 - 2, y - tall, c(60, 104, 44))
-        if k % 3 == 0 { redraw.rect(mut px, SIZE, x + n / 3 % 5 - 3, y - tall - 3, 2, 6, c(122, 78, 42)) }
-    }
 }
 
-priv fn frog(mut px: [u32], f: pond.Seen, x: i64, y: i64, clock: u32) {
-    let up = f.height.to_i64() * 2 / 3
-    let (body, light, dark) = if f.gold { (c(246, 196, 52), c(255, 236, 150), c(132, 84, 10)) } else { (c(122, 200, 62), c(196, 240, 130), c(28, 78, 36)) }
-    redraw.circle(mut px, SIZE, x + up / 3, y + 2 + up / 2, 5, c(26, 96, 104))
-    let cy = y - up
-    let leg: i64 = if up > 0 { 10 } else { 7 }
-    for side in [3u64, 5u64] {
-        let (lx, ly) = pond.toward(f.face + side, leg)
-        redraw.circle(mut px, SIZE, x + lx, cy + ly, 2, dark)
-        redraw.circle(mut px, SIZE, x + lx, cy + ly, 1, body)
-    }
-    for side in [1u64, 7u64] {
-        let (lx, ly) = pond.toward(f.face + side, 6)
-        redraw.circle(mut px, SIZE, x + lx, cy + ly, 1, dark)
-    }
-    let (hx, hy) = pond.toward(f.face, 4)
-    redraw.circle(mut px, SIZE, x, cy, 6, dark)
-    redraw.circle(mut px, SIZE, x + hx, cy + hy, 5, dark)
-    redraw.circle(mut px, SIZE, x, cy, 5, body)
-    redraw.circle(mut px, SIZE, x + hx, cy + hy, 4, body)
-    redraw.circle(mut px, SIZE, x - 1, cy - 1, 2, light)
-    for side in [1u64, 7u64] {
-        let (ex, ey) = pond.toward(f.face + side, 5)
-        redraw.circle(mut px, SIZE, x + hx / 2 + ex, cy + hy / 2 + ey, 2, dark)
-        redraw.pixel(mut px, SIZE, x + hx / 2 + ex, cy + hy / 2 + ey, WHITE)
+priv fn frog(mut px: [u32], t: Theme, m: pond.Map, f: pond.Seen, i: u64, x: i64, y: i64, height: i64, down: u32, clock: u32) {
+    let up = height * 3 / 2
+    let main = if f.gold { t.gold } else { t.frog }
+    let inks = Inks { o: t.ink, a: main, b: if f.gold { lighter(t.belly, 120) } else { t.belly } }
+    let (view, flip) = match f.face % 8 { 2 => (0u64, false), 6 => (2u64, false), 3 | 4 | 5 => (1u64, true), _ => (1u64, false) }
+    let beat = clock + i.to_u32() * 377
+    if up > 0 {
+        shade(mut px, t, x, y + 4, 7 - up / 8, 2)
+        // A trail of dots, as a jump in a comic.
+        let (bx, by) = pond.toward(f.face + 4, 1)
+        for k in 1..4i64 { put(mut px, x + bx * (7 + k * 4), y - up + by * (7 + k * 4) + k * k, WHITE, (150 - k * 36).to_u32()) }
+        match view {
+            0 => stamp(mut px, x - 8, y - up - 8, LEAP_FRONT, inks, false),
+            1 => stamp(mut px, x - 10, y - up - 7, LEAP_SIDE, inks, flip),
+            _ => stamp(mut px, x - 8, y - up - 8, LEAP_BACK, inks, false),
+        }
+    } else if floor(m, x, y) == .Water {
+        let bob = (beat / 480 % 2).to_i64()
+        ripple(mut px, x, y + 3, 9 + (beat / 300 % 4).to_i64(), 4, t.foam, 150)
+        let art: [str] = match view { 0 => SWIM_FRONT, 1 => SWIM_SIDE, _ => SWIM_BACK }
+        stamp(mut px, x - 7, y - 3 + bob, art, inks, flip)
+        for dx in -6..=6i64 { put(mut px, x + dx, y + 3 + bob, t.foam, if (dx + beat.to_i64() / 200) % 4 == 0 { 90 } else { 200 }) }
+    } else {
+        // It lands flat, and then it breathes.
+        let sink: i64 = if down < 90 { 2 } else if down < 170 { 1 } else if beat / 520 % 3 == 0 { 1 } else { 0 }
+        shade(mut px, t, x, y + 4, 8, 2)
+        let art: [str] = match view { 0 => FROG_FRONT, 1 => FROG_SIDE, _ => FROG_BACK }
+        let cut = if sink == 2 { 2u64 } else { 0 }
+        // Without the two rows of the middle it is shorter.
+        stamp(mut px, x - 8, y - 7 + sink, art[0..5], inks, flip)
+        stamp(mut px, x - 8, y - 2 + sink, art[5 + cut..12], inks, flip)
+        if beat % 3100 < 130 && view != 2 {
+            // It blinks.
+            let (ex, wide) = if view == 0 { (-4i64, 9i64) } else if flip { (-5i64, 3i64) } else { (3i64, 3i64) }
+            redraw.rect(mut px, SIZE, x + ex, y - 6 + sink, if view == 0 { 2 } else { wide }, 2, main)
+            if view == 0 { redraw.rect(mut px, SIZE, x + 3, y - 6 + sink, 2, 2, main) }
+        }
     }
     if f.gold {
         // It shines, so that it's found without telling its color.
-        let k = clock / 90 % 8
-        let (sx, sy) = pond.toward(k.to_u64() * 3, 10)
-        redraw.line(mut px, SIZE, x + sx - 2, cy + sy, x + sx + 2, cy + sy, WHITE)
-        redraw.line(mut px, SIZE, x + sx, cy + sy - 2, x + sx, cy + sy + 2, WHITE)
+        for k in 0..2u32 {
+            let turn = beat / 110 + k * 5
+            if turn % 10 > 5 { continue }
+            let (sx, sy) = pond.toward((turn / 10 * 3 + k * 4).to_u64(), 11)
+            let r = 2 - ((turn % 10).to_i64() - 2).abs() / 2
+            redraw.line(mut px, SIZE, x + sx - r, y - up + sy, x + sx + r, y - up + sy, WHITE)
+            redraw.line(mut px, SIZE, x + sx, y - up + sy - r, x + sx, y - up + sy + r, WHITE)
+        }
     }
 }
 
-/// A hunter: straw hat with a ribbon, arms, and the net on its pole.
-priv fn hunter(mut px: [u32], h: pond.Hunter, b: pond.Body, slot: u64, x: i64, y: i64, you: bool, clock: u32) {
-    let straw = if h.online { c(238, 200, 112) } else { c(150, 156, 140) }
-    let edge = if h.online { c(120, 82, 30) } else { c(86, 92, 84) }
-    let wave = (clock / 110 % 6).to_i64()
-    ring(mut px, x, y + 2, 9 + wave, c(104, 190, 182), false)
-    redraw.circle(mut px, SIZE, x + 1, y + 4, 9, c(26, 96, 104))
-    let out = b.swing != pond.REST
-    let (gx, gy) = pond.toward(b.face, 15)
-    let (tx, ty) = if out {
-        let k = std.num.min(b.swing + 1, pond.FLIGHT).to_i64()
-        (x + (b.nx / pond.UNIT - x) * k / 4, y + (b.ny / pond.UNIT - y) * k / 4)
-    } else { (x + gx, y + gy) }
-    redraw.line(mut px, SIZE, x, y, tx, ty, c(92, 58, 26))
-    redraw.line(mut px, SIZE, x + 1, y, tx + 1, ty, c(168, 116, 58))
-    let r: i64 = if out { 6 + std.num.min(b.swing + 1, pond.FLIGHT).to_i64() * 14 / 4 } else { 5 }
-    ring(mut px, tx, ty, r, INK, false)
-    ring(mut px, tx, ty, r - 1, WHITE, false)
-    if out {
-        for k in 0..4u64 {
-            let (ax, ay) = pond.toward(k, r - 2)
-            redraw.line(mut px, SIZE, tx - ax, ty - ay, tx + ax, ty + ay, c(206, 232, 226))
+/// The hoop of a net and its bag, with what is inside.
+priv fn net(mut px: [u32], t: Theme, x: i64, y: i64, rx: i64, color: u32, full: bool, gold: bool, beat: u32) {
+    let ry = rx * 5 / 8
+    let depth = rx + 2
+    for k in 0..depth {
+        let half = rx - 1 - k * k * (rx - 3) / (depth * depth)
+        for dx in -half..=half {
+            let thread = (dx + k + 64) % 4 == 0 || (dx - k + 64) % 4 == 0
+            put(mut px, x + dx, y + k, if thread { WHITE } else { t.foam }, if dx.abs() == half { 220 } else if thread { 190 } else { 40 })
         }
     }
-    redraw.circle(mut px, SIZE, x, y, 9, edge)
-    redraw.circle(mut px, SIZE, x, y, 8, straw)
-    ring(mut px, x, y, 6, if h.online { c(214, 168, 82) } else { c(126, 132, 120) }, false)
-    redraw.circle(mut px, SIZE, x, y, 5, ribbon(slot))
-    redraw.circle(mut px, SIZE, x, y, 3, straw)
-    redraw.circle(mut px, SIZE, x - 1, y - 1, 1, if h.online { c(252, 228, 160) } else { straw })
-    if you {
-        let hop = (clock / 220 % 2).to_i64()
-        for k in 0..4i64 { redraw.rect(mut px, SIZE, x - 3 + k, y - 24 + k - hop, 7 - 2 * k, 1, WHITE) }
+    if full {
+        let inks = Inks { o: t.ink, a: if gold { t.gold } else { t.frog }, b: t.belly }
+        stamp(mut px, x - 7 + (beat / 70 % 3).to_i64() - 1, y - 2, SWIM_FRONT, inks, false)
     }
+    for dx in -1..=1i64 { for dy in -1..=2i64 { if dx == 0 || dy == 0 || dy == 1 { ripple(mut px, x + dx, y + dy, rx, ry, t.ink, 256) } } }
+    ripple(mut px, x, y + 1, rx, ry, darker(color, 50), 256)
+    ripple(mut px, x, y, rx, ry, lighter(color, 40), 256)
+}
+
+/// What a hunter wears, over the head.
+priv fn hat(mut px: [u32], slot: u64, view: u64, x: i64, y: i64, inks: Inks, flip: bool, wind: i64) {
+    match slot % 4 {
+        0 => {
+            if view == 2 { stamp(mut px, x + 4, y + 4, BAND_KNOT, inks, false) } else {
+                // The ends of the band, in the wind.
+                let side: i64 = if flip || view == 0 { 1 } else { -1 }
+                let at = if side > 0 { x + 15 } else { x + 2 }
+                for k in 0..5i64 {
+                    let dy = if k > 2 { wind } else { 0 }
+                    redraw.rect(mut px, SIZE, at + side * k - 1, y + 4 + k / 2 + dy, 2, 4, inks.o)
+                    redraw.rect(mut px, SIZE, at + side * k - 1, y + 5 + k / 2 + dy, 2, 2, if k < 2 { darker(inks.a, 62) } else { inks.a })
+                }
+            }
+            stamp(mut px, x, y + 3, BAND, inks, flip)
+            if view == 2 { stamp(mut px, x + 4, y + 4, BAND_KNOT, inks, false) }
+        },
+        1 => match view {
+            0 => stamp(mut px, x, y - 1, CAP_FRONT, inks, false),
+            1 => stamp(mut px, if flip { x - 3 } else { x }, y - 1, CAP_SIDE, inks, flip),
+            _ => stamp(mut px, x, y - 1, CAP_BACK, inks, false),
+        },
+        2 => if view == 2 { stamp(mut px, x, y, SCARF_BACK, inks, false) } else {
+            stamp(mut px, x, y, SCARF_FRONT, inks, flip)
+            if view == 1 { stamp(mut px, if flip { x + 11 } else { x - 3 }, y + 4, BAND_KNOT, inks, flip) }
+        },
+        _ => stamp(mut px, x - 2, y - 3, STRAW, inks, flip),
+    }
+}
+
+@derive(Copy)
+priv struct Pose { slot: u64, x: i64, y: i64, swing: i64, walks: bool, you: bool, crown: bool, full: bool, gold: bool, clock: u32 }
+
+/// A hunter: big head, small body and a long net.
+priv fn hunter(mut px: [u32], t: Theme, m: pond.Map, h: pond.Hunter, b: pond.Body, p: Pose) {
+    let beat = p.clock + p.slot.to_u32() * 251
+    let (x, y) = (p.x, p.y)
+    let color = if h.online { t.seats[p.slot % 8] } else { blend(t.seats[p.slot % 8], redraw.rgb(140, 148, 150), 190) }
+    let hairs: [u32; 4] = [hex(0x5a3a26), hex(0x54404e), hex(0x7a3b22), hex(0xa8703a)]
+    let inks = Inks { o: t.ink, a: color, b: if h.online { hex(0xf3bd92) } else { hex(0xb9b2aa) }, c: hairs[(p.slot * 5 + p.slot / 4) % 4], d: hex(0xe8c069) }
+    let (view, flip) = match b.face % 8 { 2 => (0u64, false), 6 => (2u64, false), 3 | 4 | 5 => (1u64, true), _ => (1u64, false) }
+    let under = floor(m, x, y)
+    let wet = under == .Water
+    let step = beat / 130 % 4
+    let bob: i64 = if p.walks && step % 2 == 1 { 1 } else if !p.walks && beat / 640 % 2 == 1 { 1 } else { 0 }
+    let top = y - (if wet { 17 } else { 21 }) + bob
+    if wet {
+        let wide = 10 + (beat / 190 % 5).to_i64()
+        ripple(mut px, x, y, wide + 3, wide / 2 + 1, t.foam, 100)
+        ripple(mut px, x, y, 10, 4, t.foam, 210)
+    } else { shade(mut px, t, x, y + 1, 9, 3) }
+
+    // The net: in front while they walk, and over the head when it is thrown.
+    let (gx, gy) = pond.toward(b.face, 256)
+    let (hx, hy) = (x + gx * 6 / 256, top + 15 + gy * 2 / 256)
+    let (rx, ry) = (x + gx * 19 / 256, top + 13 + gy * 11 / 256)
+    let (tx, ty) = (b.nx / pond.UNIT, b.ny / pond.UNIT)
+    let flight = pond.FLIGHT.to_i64() * 256
+    let out = b.swing != pond.REST
+    let (nx, ny, wide) = if !out { (rx, ry + bob, 8i64) } else if p.swing < flight {
+        let k = p.swing * 256 / flight
+        // It starts behind the back.
+        let (sx, sy) = (x - gx * 12 / 256, top - 2 - gy * 4 / 256)
+        (sx + (tx - sx) * k / 256, sy + (ty - sy) * k / 256 - k * (256 - k) * 30 / 65536, 9i64)
+    } else {
+        let back = std.num.clamp(p.swing - 9 * 256, 0, 6 * 256)
+        (tx + (rx - tx) * back / 1536, ty - 2 + (ry - ty + 2) * back / 1536, 11 - back / 512)
+    }
+    if out && p.swing >= flight && p.swing < flight + 5 * 256 {
+        // What the net took: all of this.
+        let r = pond.NET / pond.UNIT
+        let k = (p.swing - flight) / 5
+        ripple(mut px, tx, ty, r * (128 + k / 2) / 256, r * (128 + k / 2) / 256, WHITE, (250 - k).to_u32())
+    }
+    let behind = ny < y - 4 && view == 2 || (out && p.swing < 512 && view == 0)
+    if behind { arm(mut px, t, hx, hy, nx, ny, wide, color, inks, p) }
+    if !wet && under != .Pad || !wet && !p.walks {
+        let legs: [str] = if !p.walks || step % 2 == 0 { LEGS } else if step == 1 { LEGS_LEFT } else { LEGS_RIGHT }
+        stamp(mut px, x - 9, y - 3, legs, inks, flip)
+    }
+    stamp(mut px, x - 9, top + 12, BODY, inks, flip)
+    stamp(mut px, x - 9, top, match view { 0 => HEAD_FRONT, 1 => HEAD_SIDE, _ => HEAD_BACK }, inks, flip)
+    if beat % 4300 < 140 && view != 2 && h.online {
+        let eyes: [i64; 2] = if view == 0 { [5, 11] } else if flip { [3, 6] } else { [11, 14] }
+        for e in eyes { redraw.rect(mut px, SIZE, x - 9 + e, top + 8, 1, 2, inks.b) }
+    }
+    hat(mut px, p.slot, view, x - 9, top, inks, flip, (beat / 160 % 3).to_i64() - 1)
+    if wet {
+        // The water covers up to the waist.
+        for dx in -6..=6i64 { put(mut px, x + dx, top + 17, t.foam, if (dx + 8 + (beat / 170).to_i64()) % 5 == 0 { 120 } else { 230 }) }
+    }
+    if !behind { arm(mut px, t, hx, hy, nx, ny, wide, color, inks, p) }
+    if p.crown { stamp(mut px, x - 4, top - 9 - (beat / 300 % 2).to_i64(), CROWN, Inks { o: t.ink, a: color, d: t.gold }, false) }
+}
+
+priv fn arm(mut px: [u32], t: Theme, hx: i64, hy: i64, nx: i64, ny: i64, wide: i64, color: u32, inks: Inks, p: Pose) {
+    let (ox, oy) = (if nx < hx { nx + wide } else if nx > hx { nx - wide } else { nx }, ny)
+    for (dx, dy) in [(0i64, -1i64), (0, 1), (1, 0), (-1, 0)] { redraw.line(mut px, SIZE, hx + dx, hy + dy, ox + dx, oy + dy, t.ink) }
+    redraw.line(mut px, SIZE, hx, hy, ox, oy, lighter(hex(0xa0672f), 40))
+    net(mut px, t, nx, ny, wide, color, p.full, p.gold, p.clock)
+    // Both hands.
+    for k in 0..2i64 {
+        let (x, y) = (hx + (ox - hx) * k / 4, hy + (oy - hy) * k / 4)
+        redraw.rect(mut px, SIZE, x - 2, y - 2, 5, 5, t.ink)
+        redraw.rect(mut px, SIZE, x - 1, y - 1, 3, 3, inks.b)
+    }
+}
+
+/// The head of a hunter, for the score table: 24 by 20.
+pub fn portrait(mut px: [u32], level: u64, slot: u64) {
+    if px.len != 480 { return }
+    let t = theme(level)
+    let all: Vec<u32> = Vec.filled((WIDTH * HEIGHT).to_u64(), 0)
+    let hairs: [u32; 4] = [hex(0x5a3a26), hex(0x54404e), hex(0x7a3b22), hex(0xa8703a)]
+    let inks = Inks { o: t.ink, a: t.seats[slot % 8], b: hex(0xf3bd92), c: hairs[(slot * 5 + slot / 4) % 4], d: hex(0xe8c069) }
+    stamp(mut all, 3, 6, HEAD_FRONT, inks, false)
+    hat(mut all, slot, 0, 3, 6, inks, false, 0)
+    for y in 0..20u64 { for x in 0..24u64 { px[y * 24 + x] = all[y * 480 + x] } }
 }
 
 /// What to draw for À to ß: `.` keeps the letter, because the font has it.
@@ -212,63 +241,226 @@ priv fn capitals(name: str) -> str {
     std.text.from_utf8_slice(out) ?? ""
 }
 
-priv fn label(mut px: [u32], x: i64, y: i64, words: str, color: u32) {
-    let left = std.num.clamp(x - redraw.text_width(words, 1) / 2, 2, std.num.max(WIDTH - 2 - redraw.text_width(words, 1), 2))
+priv fn label(mut px: [u32], t: Theme, x: i64, y: i64, scale: i64, words: str, color: u32) {
+    let wide = redraw.text_width(words, scale)
+    let left = std.num.clamp(x - wide / 2, 2, std.num.max(WIDTH - 2 - wide, 2))
     let top = std.num.max(y, 2)
-    for (dx, dy) in [(1i64, 0i64), (-1, 0), (0, 1), (0, -1)] { redraw.text(mut px, SIZE, left + dx, top + dy, 1, words, INK) }
-    redraw.text(mut px, SIZE, left, top, 1, words, color)
+    for dy in -1..=2i64 { for dx in -1..=1i64 { redraw.text(mut px, SIZE, left + dx * scale, top + dy * scale, scale, words, t.ink) } }
+    redraw.text(mut px, SIZE, left, top, scale, words, color)
+}
+
+pub fn pond_name(look: u64) -> str {
+    match look % pond.LOOKS { 0 => "Classic pond", 1 => "Warm forest", 2 => "Pastel evening", _ => "Lantern pond" }
+}
+
+/// Two arms that turn, and the dark in the middle.
+priv fn whirls(mut px: [u32], t: Theme, m: pond.Map, clock: u32) {
+    for w in m.whirls {
+        let (x, y) = (w.x, w.y)
+        if x == 0 { continue }
+        for r in 0..=15i64 { ripple(mut px, x, y, r, r * 3 / 4, darker(t.water, (150 - r * 9).to_u32()), (230 - r * 13).to_u32()) }
+        for arm in 0..3i64 {
+            for k in 2..32i64 {
+                let a = arm * 341 + k * 26 - (clock / 3).to_i64()
+                let r = k / 2
+                put(mut px, x + pond.wave(a + 256) * r / 256, y + pond.wave(a) * r * 3 / 1024, t.foam, (250 - k * 5).to_u32())
+            }
+        }
+    }
+}
+
+/// Rings and light on the water.
+priv fn ripples(mut px: [u32], t: Theme, m: pond.Map, clock: u32) {
+    whirls(mut px, t, m, clock)
+    for k in 0..9i64 {
+        let turn = clock.to_i64() + k * 777
+        let (round, age) = (turn / 3600, turn % 3600)
+        let (x, y) = (20 + (pond.speck(k, round) % 440).to_i64(), 34 + (pond.speck(round, k) % 220).to_i64())
+        if age > 1800 || floor(m, x, y) != .Water || shore(m, x, y) < 14 { continue }
+        for late in [0i64, 500] {
+            if age < late { continue }
+            let r = 1 + (age - late) / 140
+            ripple(mut px, x, y, r, r * 5 / 8, t.foam, (150 - std.num.min((age - late) / 12, 149)).to_u32())
+        }
+    }
+    for k in 0..40i64 {
+        let turn = (clock / 420).to_i64() + k * 5
+        let n = pond.speck(k, turn / 9)
+        let (x, y) = (14 + (n % 452).to_i64(), 30 + (pond.speck(turn / 9, k) % 230).to_i64())
+        let wide = 4 - (turn % 9 - 4).abs()
+        if wide > 0 && floor(m, x - wide, y) == .Water && floor(m, x + wide, y) == .Water {
+            for dx in -wide..wide { put(mut px, x + dx, y, t.foam, 120) }
+        }
+    }
+}
+
+/// What lives in the air of each pond: bees, leaves, petals or fireflies.
+priv fn air(mut px: [u32], t: Theme, look: u64, clock: u32) {
+    let now = clock.to_i64()
+    match look % pond.LOOKS {
+        0 => for k in 0..6i64 {
+            let (x, y) = (240 + pond.wave(now / 23 + k * 171) * 220 / 256 + pond.wave(now / 5 + k * 90) * 9 / 256, 144 + pond.wave(now / 31 + k * 397) * 104 / 256 + pond.wave(now / 3) * 3 / 256)
+            shade(mut px, t, x + 3, y + 12, 2, 1)
+            let inks = Inks { o: t.ink, a: t.gold, d: t.gold }
+            stamp(mut px, x, y, BEE, inks, pond.wave(now / 23 + k * 171 + 256) < 0)
+        },
+        1 | 2 => for k in 0..16i64 {
+            // They fall across, and turn.
+            let fall = now / 34 + k * 173
+            let (x, y) = ((k * 97 + now / 60 + fall / 290 * 131 + pond.wave(now / 5 + k * 200) * 12 / 256) % 480, fall % 290 - 10)
+            let c = if look == pond.FOREST { [t.frog, t.gold, lighter(t.wood, 60)][(k % 3).to_u64()] } else { [t.flower, lighter(t.flower, 120)][(k % 2).to_u64()] }
+            let open = pond.wave(now / 4 + k * 300).abs() / 110
+            redraw.rect(mut px, SIZE, x - open, y, open * 2 + 1, 2, c)
+            redraw.pixel(mut px, SIZE, x, y + 2, darker(c, 60))
+        },
+        _ => for k in 0..22i64 {
+            let (x, y) = (240 + pond.wave(now / 29 + k * 211) * 228 / 256, 140 + pond.wave(now / 41 + k * 347) * 116 / 256)
+            let glow = (pond.wave(now / 6 + k * 139) + 256).to_u32() / 2
+            for (dx, dy) in [(-1i64, 0i64), (1, 0), (0, -1), (0, 1)] { put(mut px, x + dx, y + dy, t.gold, glow / 3) }
+            for (dx, dy) in [(-2i64, 0i64), (2, 0), (0, -2), (0, 2), (-1, -1), (1, 1), (-1, 1), (1, -1)] { put(mut px, x + dx, y + dy, t.gold, glow / 7) }
+            put(mut px, x, y, lighter(t.gold, 90), glow)
+        },
+    }
+}
+
+priv fn pops(mut c: Client, mut px: [u32], t: Theme, ms: u32) {
+    for i in 0..32u64 {
+        let p = c.pops[i]
+        if p.age >= 1400 { continue }
+        let (x, y, age) = (p.x / pond.UNIT, p.y / pond.UNIT, p.age.to_i64())
+        if p.kind == SPLASH && age < 520 {
+            ripple(mut px, x, y + 3, 4 + age / 36, 2 + age / 60, t.foam, (230 - age * 2 / 5).to_u32())
+            // Drops go up and come down.
+            for k in 0..6i64 {
+                let (dx, _) = pond.toward((k + i.to_i64()).to_u64(), 6 + age / 30)
+                let up = age * (420 - std.num.min(age, 420)) / 3600
+                if age < 420 { redraw.rect(mut px, SIZE, x + dx + k - 3, y - up - k % 3, 2, 2, if k % 2 == 0 { WHITE } else { t.foam }) }
+            }
+        }
+        if p.kind == POINTS && age < 1000 {
+            let color = if p.points >= 3 { t.gold } else { WHITE }
+            let rise = 12 + age / 40 + (if age < 120 { (120 - age) / 20 } else { 0 })
+            label(mut px, t, x, y - 10 - rise, 1, if p.points == 1 { "+1 FROG" } else { "+${p.points}" }, color)
+        }
+        if p.kind == CONFETTI {
+            for k in 0..14i64 {
+                let n = pond.speck(k, i.to_i64() * 7)
+                let (vx, vy) = ((n % 120).to_i64() - 60, 90 + (n / 120 % 90).to_i64())
+                let (qx, qy) = (x + vx * age / 1000, y - 24 - vy * age / 1000 + age * age / 9000)
+                redraw.rect(mut px, SIZE, qx, qy, 1 + (age / 90 + k) % 2 * 2, 2, if k % 3 == 0 { t.gold } else if k % 3 == 1 { t.seats[p.points % 8] } else { WHITE })
+            }
+        }
+        c.pops[i].age = p.age + ms
+    }
 }
 
 /// One frame. `seen` / 256 is how far we are between the last two states, `step` / 256 how far
 /// into your current step, and `ms` the time since the last frame.
 pub fn draw(mut c_: Client, mut px: [u32], back: [u32], seen: u32, step: u32, ms: u32) {
-    if px.len != back.len { return }
+    if px.len != back.len || px.len != (WIDTH * HEIGHT).to_u64() { return }
     for i in 0..px.len { px[i] = back[i] }
-    c_.clock = (c_.clock + std.num.min(ms, 1000)) % 7_920_000
-    let clock = c_.clock
-    // Light on the water.
-    for k in 0..46i64 {
-        let turn = (clock / 420).to_i64() + k * 5
-        let n = speck(k, turn / 9)
-        let (x, y) = (24 + (n % 430).to_i64(), 22 + (speck(turn / 9, k) % 224).to_i64())
-        let wide = 4 - (turn % 9 - 4).abs()
-        if wide > 0 { redraw.rect(mut px, SIZE, x - wide, y, wide * 2, 1, c(92, 178, 172)) }
-    }
-    if !c_.ready { return }
-    for i in 0..pond.FROGS {
-        let (a, f) = (c_.old.frogs[i], c_.new.frogs[i])
-        if !f.here { continue }
-        let (x, y) = if a.here { (mix(a.x, f.x, seen), mix(a.y, f.y, seen)) } else { (f.x, f.y) }
-        frog(mut px, f, x / pond.UNIT, y / pond.UNIT, clock)
-    }
+    let past = std.num.min(ms, 1000)
+    c_.clock = (c_.clock + past) % 7_920_000
+    c_.opened = std.num.min(c_.opened + past, 100_000)
+    let (clock, look) = (c_.clock, c_.map.look)
+    let t = theme(look)
+    ripples(mut px, t, c_.map, clock)
+    if !c_.ready { air(mut px, t, look, clock); return }
+
     let you = c_.new.you
-    if c_.new.hunters[you].here && c_.body.cool == 0 {
+    if c_.new.hunters[you].here && c_.body.cool == 0 && c_.new.phase != pond.RESULTS {
         // Where the net would land.
         let (x, y) = c_.shown(step)
         let (ax, ay) = pond.toward(c_.body.face, pond.REACH)
-        ring(mut px, (x + ax) / pond.UNIT, (y + ay) / pond.UNIT, pond.NET / pond.UNIT, c(176, 228, 220), true)
-    }
-    // Yours goes on top.
-    for k in 1..=pond.SEATS {
-        let i = (you + k) % pond.SEATS
-        let (a, h) = (c_.old.hunters[i], c_.new.hunters[i])
-        if !h.here { continue }
-        let mine = i == you
-        let (x, y) = if mine { c_.shown(step) } else if a.here { (mix(a.body.x, h.body.x, seen), mix(a.body.y, h.body.y, seen)) } else { (h.body.x, h.body.y) }
-        let body = if mine { c_.body } else { h.body }
-        hunter(mut px, h, body, i, x / pond.UNIT, y / pond.UNIT, mine, clock)
-        if !mine { label(mut px, x / pond.UNIT, y / pond.UNIT - 20, capitals(h.name()), WHITE) }
-    }
-    for i in 0..16u64 {
-        let p = c_.pops[i]
-        if p.age >= 900 { continue }
-        let (x, y) = (p.x / pond.UNIT, p.y / pond.UNIT)
-        if p.points == 0 {
-            let r = 4 + (p.age / 40).to_i64()
-            if p.age < 500 { ring(mut px, x, y, r, c(196, 236, 230), p.age > 250) }
-        } else {
-            label(mut px, x, y - 10 - (p.age / 45).to_i64(), "+${p.points}", if p.points >= 3 { c(255, 220, 90) } else { WHITE })
+        let (cx, cy, r) = ((x + ax) / pond.UNIT, (y + ay) / pond.UNIT, pond.NET / pond.UNIT)
+        for k in 0..64i64 {
+            if (k + (clock / 90).to_i64()) % 8 < 4 { put(mut px, cx + pond.wave(k * 16 + 256) * r / 256, cy + pond.wave(k * 16) * r / 256, WHITE, 190) }
         }
-        c_.pops[i].age = p.age + std.num.min(ms, 1000)
+    }
+
+    // Who is lower in the picture is in front.
+    let order: [u64; 44] = [0; 44]
+    let lows: [i64; 44] = [0; 44]
+    let spots: [(i64, i64); 44] = [(0, 0); 44]
+    let count: u64 = 0
+    for k in 0..44u64 {
+        let (x, y) = if k < 22 {
+            let (a, f) = (c_.old.frogs[k], c_.new.frogs[k])
+            if !f.here { continue }
+            if a.here { (mix(a.x, f.x, seen), mix(a.y, f.y, seen)) } else { (f.x, f.y) }
+        } else if k < 30 {
+            let (a, h) = (c_.old.hunters[k - 22], c_.new.hunters[k - 22])
+            if !h.here { continue }
+            if k - 22 == you { c_.shown(step) } else if a.here && near(a.body, h.body) { (mix(a.body.x, h.body.x, seen), mix(a.body.y, h.body.y, seen)) } else { (h.body.x, h.body.y) }
+        } else {
+            let .Some(at) = post_at(c_.map, k - 30) else { continue }
+            (at.0 * pond.UNIT, at.1 * pond.UNIT)
+        }
+        let at = count
+        while at > 0 && lows[at - 1] > y {
+            lows[at] = lows[at - 1]
+            order[at] = order[at - 1]
+            at -= 1
+        }
+        lows[at] = y
+        order[at] = k
+        spots[k] = (x / pond.UNIT, y / pond.UNIT)
+        count += 1
+    }
+    let best = c_.best()
+    for n in 0..count {
+        let k = order[n]
+        let (x, y) = spots[k]
+        if k < 22 {
+            let (a, f) = (c_.old.frogs[k], c_.new.frogs[k])
+            let from = if a.here { a.height } else { f.height }
+            frog(mut px, t, c_.map, f, k, x, y, mix(from.to_i64() * 16, f.height.to_i64() * 16, seen) / 16, c_.down[k], clock)
+            c_.down[k] = std.num.min(c_.down[k] + past, 10_000)
+            continue
+        }
+        if k >= 30 { lantern(mut px, t, x, y); continue }
+        let i = k - 22
+        let (a, h) = (c_.old.hunters[i], c_.new.hunters[i])
+        let mine = i == you
+        let body = if mine { c_.body } else { h.body }
+        let swing = if body.swing == pond.REST { 0i64 } else if mine { body.swing.to_i64() * 256 + std.num.min(step, 256).to_i64() } else if a.body.swing < body.swing {
+            mix(a.body.swing.to_i64() * 256, body.swing.to_i64() * 256, seen)
+        } else { mix(0, body.swing.to_i64() * 256, seen) }
+        let walks = if mine { c_.last.x != c_.body.x || c_.last.y != c_.body.y } else { c_.walks[i] }
+        let wins = c_.new.phase == pond.RESULTS && best > 0 && h.score == best
+        // Who wins jumps of joy.
+        let hop = if wins { (pond.wave((clock * 2 % 1024).to_i64()).abs() * 7 / 256) } else { 0 }
+        hunter(mut px, t, c_.map, h, body, Pose { slot: i, x, y: y - hop, swing, walks, you: mine, crown: c_.new.phase != pond.WAITING && best > 0 && h.score == best, full: c_.full[i] > 0, gold: c_.gold[i], clock })
+        c_.full[i] -= std.num.min(c_.full[i], past)
+        if wins && (clock / 700 + i.to_u32()) % 3 == 0 && clock % 700 < past { c_.burst(CONFETTI, i, x * pond.UNIT, y * pond.UNIT) }
+    }
+    // The names go over everything, also over the nets.
+    for i in 0..pond.SEATS {
+        let h = c_.new.hunters[i]
+        if !h.here { continue }
+        let (x, y) = spots[i + 22]
+        let high: i64 = if c_.new.phase != pond.WAITING && best > 0 && h.score == best { 41 } else { 32 }
+        if i == you {
+            let hop = (clock / 260 % 2).to_i64()
+            for k in 0..5i64 { redraw.rect(mut px, SIZE, x - 5 + k, y - high - 1 + k - hop, 11 - 2 * k, 2, t.ink) }
+            for k in 0..3i64 { redraw.rect(mut px, SIZE, x - 3 + k, y - high + k - hop, 7 - 2 * k, 1, lighter(t.seats[i], 40)) }
+        } else { label(mut px, t, x, y - high, 1, capitals(h.name()), lighter(t.seats[i], 90)) }
+    }
+    air(mut px, t, look, clock)
+    pops(mut c_, mut px, t, past)
+
+    // Words at the start and at the end.
+    c_.turned = std.num.min(c_.turned + past, 100_000)
+    if c_.turned < 1300 && c_.new.phase != pond.WAITING {
+        let drop = std.num.max(160 - c_.turned.to_i64(), 0) / 8
+        label(mut px, t, 240, 96 - drop, 4, if c_.new.phase == pond.PLAYING { "GO!" } else { "TIME!" }, t.gold)
+        if c_.new.phase == pond.PLAYING { label(mut px, t, 240, 138 + drop, 2, capitals(pond_name(look)), WHITE) }
+    }
+    // A new pond opens from the middle.
+    if c_.opened < 700 && c_.new.hunters[you].here {
+        let r = (c_.opened * 300 / 700).to_i64()
+        for y in 0..HEIGHT { for x in 0..WIDTH {
+            if (x - 240) * (x - 240) + (y - 135) * (y - 135) > r * r { px[(y * WIDTH + x).to_u64()] = t.ink }
+        } }
     }
 }

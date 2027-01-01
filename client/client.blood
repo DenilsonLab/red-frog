@@ -7,9 +7,15 @@ pub const HEIGHT: i64 = 270
 /// Moves kept to repeat them over what the server says: two seconds.
 priv const KEPT: u64 = 64
 
-/// Something that is seen for a moment: points that go up, or a splash.
+priv const POINTS: u32 = 0
+priv const SPLASH: u32 = 1
+priv const CONFETTI: u32 = 2
+
+/// Something that is seen for a moment: points that go up, a splash, or paper that falls.
 @repr(C) @derive(Copy)
 priv struct Pop {
+    kind: u32 = 0,
+    /// The points, or the seat of who wins.
     points: u64 = 0,
     x: i64 = 0,
     y: i64 = 0,
@@ -20,6 +26,8 @@ priv struct Pop {
 @repr(C) @derive(Copy)
 pub struct Client {
     pub ready: bool,
+    /// Made here from the number that the server sends.
+    pub map: pond.Map,
     pub old: pond.View,
     pub new: pond.View,
     /// Your hunter with every move so far, and one step before.
@@ -30,22 +38,70 @@ pub struct Client {
     /// How far from `body` it is drawn, after a correction. It fades away.
     priv off_x: i64,
     priv off_y: i64,
-    priv pops: [Pop; 16],
+    priv pops: [Pop; 32],
     priv pop: u64,
     priv clock: u32,
+    /// Since the pond changed, and since the phase did. In milliseconds, as the two below.
+    priv opened: u32,
+    priv turned: u32,
+    /// How long each net still shows what it caught, and whether it is gold.
+    priv full: [u32; 8],
+    priv gold: [bool; 8],
+    /// Since each frog came down.
+    priv down: [u32; 22],
+    /// Who walked between the last two states.
+    priv walks: [bool; 8],
 }
 
 pub fn Client.new() -> Client {
     let body = pond.Body.at(0, 0)
     Client {
-        ready: false, old: pond.View {}, new: pond.View {}, body, last: body, seq: 0, moves: [0; 64],
-        off_x: 0, off_y: 0, pops: [Pop {}; 16], pop: 0, clock: 0,
+        ready: false, map: pond.Map.plain(0), old: pond.View {}, new: pond.View {}, body, last: body, seq: 0, moves: [0; 64],
+        off_x: 0, off_y: 0, pops: [Pop {}; 32], pop: 0, clock: 0,
+        opened: 0, turned: 10_000, full: [0; 8], gold: [false; 8], down: [10_000; 22], walks: [false; 8],
     }
 }
 
-priv fn Client.burst(mut c: Client, points: u64, x: i64, y: i64) {
-    c.pops[c.pop % 16] = Pop { points, x, y, age: 0 }
-    c.pop = (c.pop + 1) % 16
+pub fn Client.burst(mut c: Client, kind: u32, points: u64, x: i64, y: i64) {
+    c.pops[c.pop % 32] = Pop { kind, points, x, y, age: 0 }
+    c.pop = (c.pop + 1) % 32
+}
+
+/// What happened between two states: the page only gets how things are.
+priv fn Client.notice(mut c: Client, v: pond.View) {
+    for i in 0..pond.SEATS {
+        let (a, b) = (c.new.hunters[i], v.hunters[i])
+        c.walks[i] = a.here && b.here && (a.body.x != b.body.x || a.body.y != b.body.y)
+        if a.here && b.here && b.score > a.score { c.burst(POINTS, b.score - a.score, b.body.nx, b.body.ny) }
+    }
+    for i in 0..pond.FROGS {
+        let (a, b) = (c.new.frogs[i], v.frogs[i])
+        if a.here && b.here && a.height > 0 && b.height == 0 {
+            c.down[i] = 0
+            if floor(c.map, b.x / pond.UNIT, b.y / pond.UNIT) == .Water { c.burst(SPLASH, 0, b.x, b.y) }
+        }
+        if !a.here || b.here { continue }
+        c.burst(SPLASH, 0, a.x, a.y)
+        // It is in the net that is out and closest.
+        let (best, who) = (pond.NET * pond.NET * 4, pond.SEATS)
+        for k in 0..pond.SEATS {
+            let h = v.hunters[k]
+            if !h.here || h.body.swing == pond.REST { continue }
+            let (dx, dy) = (h.body.nx - a.x, h.body.ny - a.y)
+            if dx * dx + dy * dy < best { best = dx * dx + dy * dy; who = k }
+        }
+        if who < pond.SEATS {
+            c.gold[who] = a.gold || (c.full[who] > 800 && c.gold[who])
+            c.full[who] = 900
+        }
+    }
+}
+
+/// The most points, if somebody has any.
+pub fn Client.best(c: Client) -> u64 {
+    let best: u64 = 0
+    for h in c.new.hunters { if h.here { best = std.num.max(best, h.score) } }
+    best
 }
 
 /// Moves one step without waiting for anybody. Returns the number of the move, for the server.
@@ -53,7 +109,7 @@ pub fn Client.move_(mut c: Client, buttons: u8) -> u16 {
     c.seq = (c.seq.to_u64() + 1 & 0xffff).to_u16()
     c.moves[c.seq.to_u64() % KEPT] = buttons
     c.last = c.body
-    let _ = c.body.step(buttons)
+    let _ = c.body.step(c.map, buttons)
     c.off_x = c.off_x * 7 / 8
     c.off_y = c.off_y * 7 / 8
     c.seq
@@ -63,17 +119,18 @@ pub fn Client.move_(mut c: Client, buttons: u8) -> u16 {
 /// hasn't used yet.
 pub fn Client.state(mut c: Client, bytes: [u8]) {
     let .Some(v) = pond.View.read(bytes) else { return }
+    let same = c.ready && v.seed == c.new.seed && v.look == c.new.look
     if c.ready {
-        for i in 0..pond.SEATS {
-            let (a, b) = (c.new.hunters[i], v.hunters[i])
-            if a.here && b.here && b.score > a.score { c.burst(b.score - a.score, b.body.nx, b.body.ny) }
-        }
-        for i in 0..pond.FROGS {
-            let f = c.new.frogs[i]
-            if f.here && !v.frogs[i].here { c.burst(0, f.x, f.y) }
-        }
+        if v.phase != c.new.phase { c.turned = 0 }
+        if same { c.notice(v) }
     }
-    c.old = if c.ready { c.new } else { v }
+    if !same {
+        c.map = pond.Map.new(v.seed, v.look)
+        c.opened = 0
+        c.pops = [Pop {}; 32]
+    }
+    // A pond and the next one don't mix.
+    c.old = if same { c.new } else { v }
     c.new = v
     let mine = v.hunters[v.you]
     if !mine.here { c.ready = true; return }
@@ -85,7 +142,7 @@ pub fn Client.state(mut c: Client, bytes: [u8]) {
     if missing < KEPT {
         for k in 0..missing {
             last = body
-            let _ = body.step(c.moves[(v.ack.to_u64() + 1 + k) % KEPT])
+            let _ = body.step(c.map, c.moves[(v.ack.to_u64() + 1 + k) % KEPT])
         }
     }
     if c.ready {
@@ -102,7 +159,11 @@ pub fn Client.state(mut c: Client, bytes: [u8]) {
 /// `a` to `b`, with `t` from 0 to 256.
 priv fn mix(a: i64, b: i64, t: u32) -> i64 { a + (b - a) * std.num.min(t, 256).to_i64() / 256 }
 
+/// Whether one step can take from here to there. A whirlpool is farther.
+priv fn near(a: pond.Body, b: pond.Body) -> bool { (a.x - b.x).abs() + (a.y - b.y).abs() < 60 * pond.UNIT }
+
 /// Where your hunter is drawn, `t` / 256 of the way into the current step.
 pub fn Client.shown(c: Client, t: u32) -> (i64, i64) {
+    if !near(c.last, c.body) { return (c.body.x + c.off_x, c.body.y + c.off_y) }
     (mix(c.last.x, c.body.x, t) + c.off_x, mix(c.last.y, c.body.y, t) + c.off_y)
 }

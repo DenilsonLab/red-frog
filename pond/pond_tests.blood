@@ -5,6 +5,7 @@ priv const STILL: u8 = 0
 
 priv fn with(players: u64) -> Pond {
     let p = Pond.new(7)
+    p.map = Map.plain(0)
     for i in 0..players { p.join(i, "P$i") }
     p
 }
@@ -54,7 +55,7 @@ test "a match lasts 90 seconds and ends with the results" {
     assert p.phase == PLAYING && p.hunters[1].score == 0
 }
 
-test "a green frog is 1 point and a golden one 3" {
+test "a red frog is 1 point and a golden one 3" {
     let p = with(2)
     p.input(0, [2])
     place(mut p, false)
@@ -81,7 +82,7 @@ test "the net takes one second to be ready again" {
     let throws: u64 = 0
     for _ in 0..90 {
         let before = b.cool
-        let _ = b.step(THROW)
+        let _ = b.step(Map.plain(0), THROW)
         if b.cool > before { throws += 1 }
     }
     assert throws == 3
@@ -177,7 +178,7 @@ test "the page reads what the server writes" {
     let out = std.bytes.Bytes.new()
     p.write(1, mut out)
     let .Some(v) = View.read(out.view_of()) else { assert false; return }
-    assert v.phase == PLAYING && v.left == 2650 && v.you == 1 && v.ack == 50
+    assert v.phase == PLAYING && v.look == p.map.look && v.seed == p.map.seed && v.left == 2650 && v.you == 1 && v.ack == 50
     for i in 0..SEATS {
         assert v.hunters[i].here == p.hunters[i].here
         if !v.hunters[i].here { continue }
@@ -203,5 +204,69 @@ test "any bytes are safe for the page and for the server" (seed: u64, mut t: std
         assert !(v is .Some(_)) || b.len() > 0
         p.input(t.pick(2), b.view_of())
         p.tick()
+    }
+}
+
+test "each match is in another pond, and all start from their places" {
+    let p = with(2)
+    p.map = Map.new(5, 2)
+    let last = p.map.seed
+    for k in 0..5u64 {
+        run(mut p, 40, RIGHT)
+        p.input(0, [2])
+        assert p.phase == PLAYING && p.map.look == (2 + k) % LOOKS && (k == 0 || p.map.seed != last)
+        last = p.map.seed
+        for i in 0..2u64 { assert p.hunters[i].body == Body.start(i) }
+        run(mut p, 2700 + 60, STILL)
+        assert p.phase == RESULTS
+    }
+}
+
+test "frogs that nobody scares look for the lilies" (seed: u64) {
+    let p = Pond.new(seed)
+    let (resting, all) = (0u64, 0u64)
+    for n in 0..3000u64 {
+        p.tick()
+        if n % 100 != 99 { continue }
+        for f in p.frogs {
+            if !f.here || f.air > 0 { continue }
+            all += 1
+            for l in p.map.lilies { if far2(f.x, f.y, l.x * UNIT, l.y * UNIT) <= l.r * l.r * UNIT * UNIT { resting += 1; break } }
+        }
+    }
+    assert resting * 5 > all * 2
+}
+
+test "the number of the map says nothing of the frogs" {
+    let (a, b) = (Pond.new(5 << 32 | 1), Pond.new(5 << 32 | 9999))
+    for _ in 0..30 { a.tick(); b.tick() }
+    assert a.map.seed == b.map.seed && a.dice != b.dice
+    let same: u64 = 0
+    for i in 0..FROGS { if a.frogs[i].here && a.frogs[i].x == b.frogs[i].x && a.frogs[i].y == b.frogs[i].y { same += 1 } }
+    assert same < 3
+}
+
+test "points only come from frogs, whatever a page sends" (seed: u64, mut t: std.Tape) {
+    let p = Pond.new(seed)
+    for i in 0..3u64 { p.join(i, "P$i") }
+    p.input(1, [2])
+    let caught: u64 = 0
+    for n in 0..900u64 {
+        // The cheat sends made-up states, points, starts and moves of the past and the future.
+        for _ in 0..t.pick(6) {
+            let b: Vec<u8> = []
+            for _ in 0..t.pick(24) { b.push(t.pick(256).to_u8()) }
+            if !b.is_empty() && t.pick(2) == 0 { b[0] = (1 + t.pick(3)).to_u8() }
+            p.input(0, b.view_of())
+        }
+        p.input(0, [2])
+        press(mut p, 1, n.to_u16() + 1, t.pick(32).to_u8())
+        let before = p
+        p.tick()
+        for i in 0..FROGS { if before.frogs[i].here && !p.frogs[i].here { caught += if before.frogs[i].gold { 3 } else { 1 } } }
+        // Who sends nothing gets nothing, and nobody loses anything.
+        assert p.hunters[2].score == 0 && p.phase == PLAYING
+        for i in 0..3u64 { assert p.hunters[i].score >= before.hunters[i].score }
+        assert p.hunters[0].score + p.hunters[1].score == caught
     }
 }

@@ -2,13 +2,14 @@
 
 [English](README.md) · **Español**
 
-Una caza de ranas para 2 a 8 jugadores en el mismo estanque, en el ordenador o en el móvil. Escrito en [Blood](https://blood-lang.org).
+Red Frog Hunt: de 2 a 8 jugadores cazan ranas en el mismo estanque, en el ordenador o en el móvil. Escrito en [Blood](https://blood-lang.org).
 
-![Tres cazadores con sombrero de paja entre ranas y nenúfares](docs/match.png)
+![Ocho cazadores con redes entre ranas rojas, nenúfares y puentes, y la tabla de puntos a su lado](docs/match.png)
 
-Cada jugador tiene una red que se recarga en un segundo. Una rana verde vale 1 punto, y una dorada, más rápida, vale 3. A los 90 segundos gana quien tenga más puntos. Crea una sala, comparte su código y empezad cuando seáis al menos dos. El juego está en inglés.
+Cada jugador tiene una red que se recarga en un segundo. Una rana roja vale 1 punto, y una dorada, más rápida, vale 3. A los 90 segundos gana quien tenga más puntos. Cada partida es en un estanque nuevo, hecho a partir de un número: rocas, troncos y arbustos en medio, tablas para correr, juncos que te frenan y remolinos que te llevan al otro lado. Crea una sala, comparte su código y empezad cuando seáis al menos dos. El juego está en inglés.
 
 - [Guía](docs/GUIDE.es.md): cómo se juega, también con amigos, y cómo cambiar el juego.
+- [Cómo se hizo](docs/HOW-IT-WAS-MADE.es.md): los mapas, los puntos que nadie puede falsificar y qué aporta Blood.
 - [Skill](skills/red-frog/SKILL.es.md): lo mismo para agentes de IA, y para empezar otro juego desde este.
 
 ## Juega
@@ -38,7 +39,7 @@ Para otros ordenadores, la [guía](docs/GUIDE.es.md#juega-con-amigos) tiene todo
 
 | Carpeta | Qué es |
 |---|---|
-| `pond/` | Las reglas, las mismas en el servidor y en el navegador |
+| `pond/` | Las reglas y los mapas, los mismos en el servidor y en el navegador |
 | `client/` | Predicción y dibujo, compilados a WebAssembly |
 | `server/` | El servidor de partidas |
 | `web/` | La página |
@@ -49,11 +50,11 @@ Cada pieza es un proyecto que puedes usar en otros: [redraw](https://github.com/
 ## Pruebas
 
 ```bash
-blood test pond/ client/
+blood test pond/ client/ --release
 ```
 
 ```bash
 node tests/e2e.mjs
 ```
 
-La segunda juega una partida entera entre tres navegadores, con un corte y clientes hostiles. Necesita Playwright y red-https. `tests/deploy.mjs` prueba los archivos de `deploy/`, y `tests/load.mjs` llena salas de jugadores.
+La segunda juega una partida entera entre cuatro navegadores, con un corte, clientes hostiles y una jugadora que hace trampas. Necesita Playwright y red-https. `tests/deploy.mjs` prueba los archivos de `deploy/`, y `tests/load.mjs` llena salas de jugadores.

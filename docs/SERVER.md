@@ -1,4 +1,4 @@
-# Put Frog Hunt in a small server
+# Put Red Frog Hunt in a small server
 
 **English** · [Español](SERVER.es.md)
 
@@ -65,6 +65,10 @@ It asks for the token, downloads `cloudflared` from Cloudflare, and checks each 
 
 If it stops halfway, run it again: it goes on with what there is.
 
+## Bring it up to date
+
+Make the package again, and repeat step 3: copy it, unpack it and run `install.sh` with the same address. It keeps the token and your limits, and doesn't touch Cloudflare. The matches of that moment end. Who has the page open must reload it.
+
 ## Look after it
 
 | To | Run |
@@ -74,7 +78,6 @@ If it stops halfway, run it again: it goes on with what there is.
 | Read its messages | `journalctl -u red-frog -u red-frog-page -u red-frog-tunnel -n 50` |
 | Start it again. It ends the matches | `sudo systemctl restart red-frog` |
 | Stop all of it | `sudo systemctl stop red-frog red-frog-page red-frog-tunnel` |
-| Bring it up to date, `cloudflared` too | Make the package again, and repeat step 3. It keeps the token |
 | Change the token | `sudo rm /etc/red-frog/token`, and `install.sh` again |
 | Take it out | `sudo ./install.sh --remove`. Then delete the tunnel and its address in Cloudflare |
 

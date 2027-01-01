@@ -6,8 +6,7 @@ const $ = (id) => document.getElementById(id);
 const W = 480, H = 270, STEP = 1000 / 30, STATE = 1000 / 15, SEATS = 8;
 const WAITING = 0, PLAYING = 1, RESULTS = 2;
 const LEFT = 1, RIGHT = 2, UP = 4, DOWN = 8, THROW = 16;
-// The ribbons of client/draw.blood.
-const RIBBONS = ["#d63e3e", "#2c5cc4", "#f0f0e8", "#7e3ea8", "#f0821e", "#181820", "#ec68a8", "#148c78"];
+const LOOKS = 4, FACE = [24, 20];
 
 const { instance } = await WebAssembly.instantiateStreaming(fetch("hunt.wasm"), {});
 const w = instance.exports;
@@ -20,25 +19,32 @@ const room = (bytes) => {
 const client = room(w.hunt_size()), quiet = room(w.hunt_pond_size());
 const px = room(W * H * 4), back = room(W * H * 4), inbox = room(4096);
 w.hunt_reset(client);
-w.hunt_paint(back, W * H);
-w.hunt_quiet(quiet, (Math.random() * 2 ** 31) | 0);
+const face = room(FACE[0] * FACE[1] * 4);
+const random = () => (Math.random() * 2 ** 31) | 0;
+w.hunt_quiet(quiet, random(), random() % LOOKS);
 
-// --- Title ---
+// A new view each time: the memory can move when it grows.
+const put = (canvas, at, width, height) => canvas.getContext("2d")
+  .putImageData(new ImageData(new Uint8ClampedArray(w.memory.buffer, at, width * height * 4), width, height), 0, 0);
 
-{
-  const t = $("title"), n = t.width * t.height, at = room(n * 4);
-  new Uint8Array(w.memory.buffer, at, n * 4).fill(0);
-  const write = (words, x, y, color) => {
-    const b = new TextEncoder().encode(words);
-    new Uint8Array(w.memory.buffer, inbox, b.length).set(b);
-    w.hunt_text(at, n, t.width, t.height, x, y, 4, inbox, b.length, color);
-  };
-  // Twice, one pixel apart, for thicker letters.
-  for (const x of [0, 1]) {
-    write("FROG", 5 + x, 1, 0xff3a3312);
-    write("HUNT", 5 + x, 31, 0xff3a3312);
-  }
-  t.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(w.memory.buffer, at, n * 4), t.width, t.height), 0, 0);
+// --- Colors ---
+
+const PARTS = ["water", "leaf", "wood", "grass", "frog", "belly", "gold", "foam", "ink"];
+const color = (look, which) => {
+  const c = w.hunt_color(look, which);
+  return `#${[c & 255, c >> 8 & 255, c >> 16 & 255].map((x) => x.toString(16).padStart(2, "0")).join("")}`;
+};
+let painted = "", look = -1;
+// Draws the pond when it is another one, and dresses the page like it.
+function dress() {
+  const now = `${w.hunt_seed(client)} ${w.hunt_look(client)}`;
+  if (now === painted) return;
+  painted = now;
+  w.hunt_paint(back, W * H, client);
+  if (look === w.hunt_look(client)) return;
+  look = w.hunt_look(client);
+  PARTS.forEach((part, i) => document.documentElement.style.setProperty(`--${part}`, color(look, SEATS + i)));
+  document.querySelector("meta[name=theme-color]").content = color(look, SEATS);
 }
 
 // --- Screens ---
@@ -63,6 +69,7 @@ const PROBLEMS = {
 const toMenu = (problem) => {
   inRoom = false;
   w.hunt_reset(client);
+  w.hunt_quiet(quiet, random(), random() % LOOKS);
   say("notice", "");
   say("problem", problem ? PROBLEMS[problem] : "");
   for (const id of ["create", "join"]) $(id).disabled = false;
@@ -104,39 +111,70 @@ const nameOf = (i) => new TextDecoder().decode(new Uint8Array(w.memory.buffer, i
 const players = () => [...Array(SEATS).keys()].filter((i) => w.hunt_seat(client, i))
   .map((i) => ({ i, name: nameOf(i), score: w.hunt_score(client, i), you: i === w.hunt_you(client), away: w.hunt_seat(client, i) === 2 }));
 
-const row = ({ i, name, score, you, away }, points) => {
-  const li = document.createElement("li"), hat = document.createElement("span"), who = document.createElement("span");
-  hat.className = "hat";
-  hat.style.setProperty("--ribbon", RIBBONS[i]);
+// --- The sign ---
+
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const make = ({ i, name, you }) => {
+  const li = document.createElement("li"), head = document.createElement("canvas"), who = document.createElement("span");
+  li.dataset.seat = i;
+  li.style.setProperty("--seat", color(look, i));
+  li.classList.toggle("you", you);
+  [head.width, head.height] = FACE;
+  w.hunt_face(face, FACE[0] * FACE[1], look, i);
+  put(head, face, ...FACE);
   who.textContent = name;
-  if (you) who.className = "you";
-  if (away) li.className = "away";
-  li.append(hat, who);
-  if (points) { const b = document.createElement("b"); b.textContent = score; li.append(b); }
+  li.append(head, who, document.createElement("b"));
   return li;
 };
 
+// Keeps the row of each player, and slides it to its new place.
+function table(list, all, points) {
+  const old = new Map([...list.children].map((li) => [li.dataset.seat, { li, top: li.offsetTop }]));
+  const rows = all.map((p) => {
+    const had = old.get(String(p.i));
+    const same = had && had.li.dataset.look === String(look) && had.li.children[1].textContent === p.name;
+    const li = same ? had.li : make(p);
+    li.dataset.look = look;
+    li.classList.toggle("away", p.away);
+    li.classList.toggle("first", points && p.score > 0 && p.score === all[0].score);
+    const b = li.lastElementChild, before = b.textContent, now = points ? String(p.score) : "";
+    if (before !== now) {
+      b.textContent = now;
+      if (Number(now) > Number(before) && !calm.matches) b.animate([{ transform: "scale(1.9)" }, { transform: "none" }], { duration: 380, easing: "cubic-bezier(.2, 1.6, .4, 1)" });
+    }
+    return li;
+  });
+  if (rows.length !== list.children.length || rows.some((li, k) => li !== list.children[k])) list.replaceChildren(...rows);
+  if (calm.matches) return;
+  for (const li of rows) {
+    const had = old.get(li.dataset.seat);
+    if (had?.li === li && had.top !== li.offsetTop) li.animate([{ transform: `translateY(${had.top - li.offsetTop}px)` }, { transform: "none" }], { duration: 320, easing: "cubic-bezier(.3, 1.2, .4, 1)" });
+  }
+}
+
 // The page only changes when something in it does.
-let shown = "", resultsOf = "";
+let shown = "";
 function refresh() {
+  dress();
   const phase = w.hunt_phase(client), all = players();
   const seconds = phase === PLAYING ? Math.ceil(w.hunt_left(client) / 30) : 0;
   say("clock", phase === PLAYING ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` : "");
   $("clock").classList.toggle("soon", phase === PLAYING && seconds <= 10);
 
-  const now = JSON.stringify([phase, all]);
+  const now = JSON.stringify([phase, look, all]);
   if (now !== shown) {
     shown = now;
-    $("scores").replaceChildren(...all.map((p) => row(p, phase !== WAITING)));
+    const order = phase === WAITING ? all : all.toSorted((a, b) => b.score - a.score || a.i - b.i);
+    // The table is there while the match is. Then there is only who won.
+    if (phase === RESULTS) $("scores").replaceChildren(); else table($("scores"), order, phase === PLAYING);
     $("start").disabled = all.length < 2;
     say("wait", all.length < 2 ? "Waiting for one more player. Share the code." : `${all.length} players. Ready to start.`);
     if (phase === RESULTS) {
-      const order = all.toSorted((a, b) => b.score - a.score);
       const best = order.filter((p) => p.score === order[0].score);
       say("winner", best.length > 1 ? "It’s a tie!" : best[0].you ? "You win!" : `${best[0].name} wins`);
-      $("ranking").replaceChildren(...order.map((p) => row(p, true)));
+      table($("ranking"), order, true);
       $("again").disabled = all.length < 2;
-    }
+    } else $("ranking").replaceChildren();
   }
   const before = document.body.dataset.screen;
   show(["lobby", "playing", "results"][phase]);
@@ -170,7 +208,7 @@ $("exit").addEventListener("click", () => { net.leave(); history.replaceState(nu
 $("share").addEventListener("click", async () => {
   const link = location.href;
   try {
-    if (navigator.share && matchMedia("(pointer: coarse)").matches) return await navigator.share({ title: "Frog Hunt", url: link });
+    if (navigator.share && matchMedia("(pointer: coarse)").matches) return await navigator.share({ title: "Red Frog Hunt", url: link });
     await navigator.clipboard.writeText(link);
     say("share", "Link copied");
   } catch (e) {
@@ -219,7 +257,7 @@ addEventListener("contextmenu", (e) => { if (e.target.closest("#controls, #pond"
 
 // --- Each frame ---
 
-const ctx = $("pond").getContext("2d", { alpha: false });
+$("pond").getContext("2d", { alpha: false });
 let last = performance.now(), late = 0, ready = -1;
 
 const step = () => {
@@ -233,16 +271,48 @@ const step = () => {
 };
 
 const frame = (now) => {
+  try { draw(now); } catch (e) {
+    // The memory may be half written: only a new page is sure to be right. The seat waits for it.
+    console.error(e);
+    return say("notice", "Something broke here. Reload the page to come back.");
+  }
+  requestAnimationFrame(frame);
+};
+
+const draw = (now) => {
   const ms = Math.max(now - last, 0);
   last = now;
   late = Math.min(late + ms, 5 * STEP);
   while (late >= STEP) { late -= STEP; step(); }
+  // Reading below, there is no pond to draw.
+  if (!inRoom && scrollY > innerHeight) return;
+  dress();
   const every = inRoom ? STATE : STEP;
   w.hunt_draw(client, px, W * H, back, W * H, Math.min(256, Math.max(0, ((now - stateAt) / every) * 256)), (late / STEP) * 256, ms);
-  // A new view each time: the memory can move when it grows.
-  ctx.putImageData(new ImageData(new Uint8ClampedArray(w.memory.buffer, px, W * H * 4), W, H), 0, 0);
-  requestAnimationFrame(frame);
+  put($("pond"), px, W, H);
 };
+
+// --- How it was made ---
+
+// Four maps made here, one of each look.
+let canvas = 0;
+function roll() {
+  canvas ||= room(W * H * 4);
+  [...$("maps").children].forEach((li, k) => {
+    w.hunt_preview(canvas, W * H, random(), k);
+    put(li.firstElementChild, canvas, W, H);
+  });
+}
+$("maps").append(...Array.from({ length: LOOKS }, () => {
+  const li = document.createElement("li"), c = document.createElement("canvas");
+  [c.width, c.height] = [W, H];
+  c.setAttribute("role", "img");
+  c.setAttribute("aria-label", "A pond made from a random number");
+  li.append(c);
+  return li;
+}));
+$("roll").addEventListener("click", roll);
+new IntersectionObserver((seen, watch) => { if (seen.some((x) => x.isIntersecting)) { watch.disconnect(); roll(); } }, { rootMargin: "300px" }).observe($("maps"));
 
 show("menu");
 requestAnimationFrame(frame);

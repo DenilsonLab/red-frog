@@ -5,7 +5,10 @@ namespace pond
 pub const UNIT: i64 = 16
 pub const WIDTH: i64 = 480 * 16
 pub const HEIGHT: i64 = 270 * 16
-priv const EDGE: i64 = 12 * 16
+/// Nearer to the edge nobody goes, so that hats and nets fit in the picture.
+priv const SIDE: i64 = 14 * 16
+priv const TOP: i64 = 28 * 16
+priv const BOTTOM: i64 = 260 * 16
 
 /// Steps per second.
 pub const RATE: u64 = 30
@@ -32,6 +35,9 @@ pub const THROW: u8 = 16
 
 /// What a hunter walks in one step.
 pub const SPEED: i64 = 40
+/// The same on planks, and among reeds.
+pub const RUN: i64 = 54
+pub const WADE: i64 = 24
 /// The net lands this many steps after it is thrown, and is ready again after `RELOAD`.
 pub const FLIGHT: u64 = 4
 pub const RELOAD: u64 = 30
@@ -48,7 +54,7 @@ priv const DY: [i64; 8] = [0, 181, 256, 181, 0, -181, -256, -181]
 pub fn toward(face: u64, far: i64) -> (i64, i64) { (DX[face % 8] * far / 256, DY[face % 8] * far / 256) }
 
 priv fn inside(x: i64, y: i64) -> (i64, i64) {
-    (std.num.clamp(x, EDGE, WIDTH - EDGE), std.num.clamp(y, EDGE, HEIGHT - EDGE))
+    (std.num.clamp(x, SIDE, WIDTH - SIDE), std.num.clamp(y, TOP, BOTTOM))
 }
 
 priv fn far2(ax: i64, ay: i64, bx: i64, by: i64) -> i64 { (ax - bx) * (ax - bx) + (ay - by) * (ay - by) }
@@ -67,9 +73,16 @@ pub struct Body {
     /// Where the net lands.
     pub nx: i64,
     pub ny: i64,
+    /// Whether they came out of a whirlpool and are still in it.
+    pub dizzy: bool,
 }
 
-pub fn Body.at(x: i64, y: i64) -> Body { Body { x, y, face: 2, cool: 0, swing: REST, nx: 0, ny: 0 } }
+pub fn Body.at(x: i64, y: i64) -> Body { Body { x, y, face: 2, cool: 0, swing: REST, nx: 0, ny: 0, dizzy: false } }
+
+pub fn Body.start(slot: u64) -> Body {
+    let (x, y) = start_spot(slot)
+    Body.at(x * UNIT, y * UNIT)
+}
 
 /// Where a net thrown now lands.
 pub fn aim(b: Body) -> (i64, i64) {
@@ -79,19 +92,62 @@ pub fn aim(b: Body) -> (i64, i64) {
 
 priv fn pressed(buttons: u8, bit: u8) -> i64 { if (buttons & bit) != 0 { 1 } else { 0 } }
 
+/// How close to a corner is enough to go around it, and the middle of a whirlpool to go in.
+priv const CORNER: i64 = 7 * 16
+priv const WHIRL: i64 = 11 * 16
+
+priv fn Body.walk(mut b: Body, m: Map, x: i64, y: i64) {
+    let pace = m.pace(b.x, b.y)
+    let (dx, dy) = toward(b.face, pace)
+    let (nx, ny) = inside(b.x + dx, b.y + dy)
+    // Nobody is ever inside of something. If it happened, they could walk out.
+    if !m.fits(b.x, b.y) { b.x = nx; b.y = ny; return }
+    // One way and then the other, to slide along what is in front.
+    let (far, high) = (m.fits(nx, b.y), true)
+    if far { b.x = nx }
+    high = m.fits(b.x, ny)
+    if high { b.y = ny }
+    for side in [-1i64, 1] {
+        if y == 0 && !far && m.fits(nx, b.y + side * CORNER) && m.fits(b.x, b.y + side * pace / 2) {
+            let (_, to) = inside(b.x, b.y + side * pace / 2)
+            b.y = to
+            return
+        }
+        if x == 0 && !high && m.fits(b.x + side * CORNER, ny) && m.fits(b.x + side * pace / 2, b.y) {
+            let (to, _) = inside(b.x + side * pace / 2, b.y)
+            b.x = to
+            return
+        }
+    }
+}
+
+/// A whirlpool takes to the other one who comes in. To use it again, first they walk out.
+priv fn Body.spin(mut b: Body, m: Map) {
+    for k in 0..2u64 {
+        let Spot { x, y } = m.whirls[k]
+        if x == 0 || far2(b.x, b.y, x * UNIT, y * UNIT) > WHIRL * WHIRL { continue }
+        if !b.dizzy {
+            let to = m.whirls[1 - k]
+            b.x = to.x * UNIT
+            b.y = to.y * UNIT
+            b.dizzy = true
+        }
+        return
+    }
+    b.dizzy = false
+}
+
 /// One step with these buttons. Returns whether the net lands in it.
-pub fn Body.step(mut b: Body, buttons: u8) -> bool {
+pub fn Body.step(mut b: Body, m: Map, buttons: u8) -> bool {
     let x = pressed(buttons, RIGHT) - pressed(buttons, LEFT)
     let y = pressed(buttons, DOWN) - pressed(buttons, UP)
     if x != 0 || y != 0 {
         b.face = if y == 0 { if x > 0 { 0 } else { 4 } }
             else if y > 0 { if x > 0 { 1 } else if x == 0 { 2 } else { 3 } }
             else if x < 0 { 5 } else if x == 0 { 6 } else { 7 }
-        let (dx, dy) = toward(b.face, SPEED)
-        let (nx, ny) = inside(b.x + dx, b.y + dy)
-        b.x = nx
-        b.y = ny
+        b.walk(m, x, y)
     }
+    b.spin(m)
     if b.cool > 0 { b.cool -= 1 }
     if b.swing != REST {
         b.swing += 1
@@ -115,7 +171,7 @@ pub struct Hunter {
     pub here: bool = false,
     pub online: bool = false,
     pub score: u64 = 0,
-    pub body: Body = Body { x: 0, y: 0, face: 2, cool: 0, swing: 255, nx: 0, ny: 0 },
+    pub body: Body = Body { x: 0, y: 0, face: 2, cool: 0, swing: 255, nx: 0, ny: 0, dizzy: false },
     /// The number of the last move used.
     pub ack: u16 = 0,
     /// UTF-8, `size` bytes of it.
@@ -161,16 +217,30 @@ pub fn Frog.height(f: Frog) -> u64 {
 @repr(C) @derive(Copy)
 pub struct Pond {
     pub phase: u8,
+    pub map: Map,
     /// Steps left of the match, or steps since it ended.
     pub left: u64,
     pub hunters: [Hunter; 8],
     pub frogs: [Frog; 22],
     priv dice: u64,
+    /// The number of the next map.
+    priv next: u64,
     priv steps: u64,
 }
 
+/// Half of the seed is for the maps and the other for the frogs: everybody knows the number of the
+/// map, and with it nobody must know where the next frog comes out.
 pub fn Pond.new(seed: u64) -> Pond {
-    Pond { phase: WAITING, left: 0, hunters: [Hunter {}; 8], frogs: [Frog {}; 22], dice: (seed & 0xffff_ffff) | 1, steps: 0 }
+    let p = Pond { phase: WAITING, map: Map.plain(0), left: 0, hunters: [Hunter {}; 8], frogs: [Frog {}; 22], dice: (seed & 0xffff_ffff) | 1, next: seed >> 32, steps: 0 }
+    // The first numbers of two seeds that look alike also look alike.
+    for _ in 0..8 { let _ = p.roll(2) }
+    p.turn(p.next % LOOKS)
+    p
+}
+
+priv fn Pond.turn(mut p: Pond, look: u64) {
+    p.map = Map.new(p.next, look)
+    p.next = (p.next + 1) & 0xffff_ffff
 }
 
 /// A number from 0 to `n - 1`. Xorshift of 32 bits.
@@ -197,9 +267,7 @@ pub fn Pond.frogs_here(p: Pond) -> u64 {
 
 pub fn Pond.join(mut p: Pond, slot: u64, name: str) {
     if slot >= SEATS { return }
-    // Around the middle, apart from each other.
-    let (x, y) = toward(slot * 3, 70 * UNIT)
-    let h = Hunter { here: true, online: true, body: Body.at(WIDTH / 2 + x * 2, HEIGHT / 2 + y) }
+    let h = Hunter { here: true, online: true, body: Body.start(slot) }
     let raw = std.bytes.of_str(name)
     if raw.len() <= 48 {
         for i in 0..raw.len() { h.letters[i] = raw[i] }
@@ -240,9 +308,17 @@ pub fn Pond.away(p: Pond, slot: u64) -> bool { slot < SEATS && p.hunters[slot].h
 
 priv fn Pond.start(mut p: Pond) {
     if p.phase == PLAYING || p.players() < 2 || (p.phase == RESULTS && p.left < ENJOY) { return }
+    if p.phase == RESULTS {
+        p.turn(p.map.look + 1)
+        for i in 0..FROGS { p.frogs[i] = Frog { rest: p.roll(20) } }
+    }
     p.phase = PLAYING
     p.left = MATCH
-    for i in 0..SEATS { p.hunters[i].score = 0 }
+    // All from zero, and from their places.
+    for i in 0..SEATS {
+        p.hunters[i].score = 0
+        p.hunters[i].body = Body.start(i)
+    }
 }
 
 pub fn Pond.tick(mut p: Pond) {
@@ -270,7 +346,7 @@ priv fn Pond.hunt(mut p: Pond, slot: u64) {
         h.saved -= 1
         h.ack = h.seqs[used]
         if h.moves[used] != 0 { h.still = 0 }
-        let lands = h.body.step(h.moves[used])
+        let lands = h.body.step(p.map, h.moves[used])
         used += 1
         if lands { h.score += p.catches(h.body) }
     }
@@ -328,28 +404,73 @@ priv fn Pond.hop(mut p: Pond, i: u64, wanted: bool) {
 priv fn Pond.hatch(mut p: Pond) -> Frog {
     let f = Frog { here: true, gold: p.roll(6) == 0, rest: 10, idle: 20 + p.roll(60) }
     let best: i64 = -1
-    for _ in 0..5 {
-        let x = EDGE + p.roll((WIDTH - 2 * EDGE).to_u64()).to_i64()
-        let y = EDGE + p.roll((HEIGHT - 2 * EDGE).to_u64()).to_i64()
-        let d = p.danger(x, y)
+    for k in 0..6 {
+        let x = SIDE + p.roll((WIDTH - 2 * SIDE).to_u64()).to_i64()
+        let y = TOP + p.roll((BOTTOM - TOP).to_u64()).to_i64()
+        // Half of the places are lilies.
+        if k % 2 == 0 {
+            let l = p.map.lilies[p.roll(LILIES)]
+            if l.r > 0 && !p.crowded(l.x * UNIT, l.y * UNIT) { x = l.x * UNIT; y = l.y * UNIT }
+        }
+        let d = if p.map.at(x / UNIT, y / UNIT) == POST { 0 } else { p.danger(x, y) }
         if d > best { best = d; f.x = x; f.y = y }
     }
     f
 }
 
-/// A jump: away from the hunters if it is scared, or else anywhere.
+/// Whether a frog is there, or on its way.
+priv fn Pond.crowded(p: Pond, x: i64, y: i64) -> bool {
+    for f in p.frogs {
+        if f.here && far2(x, y, if f.air > 0 { f.to_x } else { f.x }, if f.air > 0 { f.to_y } else { f.y }) < 100 * UNIT * UNIT { return true }
+    }
+    false
+}
+
+/// The direction closest to this way.
+priv fn toward_face(dx: i64, dy: i64) -> u64 {
+    let best: i64 = std.i64.MIN
+    let face: u64 = 0
+    for k in 0..8u64 {
+        let d = dx * DX[k] + dy * DY[k]
+        if d > best { best = d; face = k }
+    }
+    face
+}
+
+/// A free lily within one calm jump.
+priv fn Pond.perch(mut p: Pond, f: Frog) -> Option<Lily> {
+    let first = p.roll(LILIES)
+    for k in 0..LILIES {
+        let l = p.map.lilies[(first + k) % LILIES]
+        if l.r == 0 { continue }
+        let d = far2(f.x, f.y, l.x * UNIT, l.y * UNIT)
+        if d > 144 * UNIT * UNIT && d < 4900 * UNIT * UNIT && !p.crowded(l.x * UNIT, l.y * UNIT) { return .Some(l) }
+    }
+    .None
+}
+
+/// A jump: away from the hunters if it is scared, or else to a lily or anywhere.
 priv fn Pond.leap(mut p: Pond, frog: Frog, scared: bool) -> Frog {
     let f = frog
     let far = (if f.gold { 74 } else if scared { 52 } else { 30 }) * UNIT
     let best: i64 = -1
+    f.to_x = f.x
+    f.to_y = f.y
     for face in 0..8u64 {
         let (dx, dy) = toward(face, far)
         let (x, y) = inside(f.x + dx, f.y + dy)
         // Against the edge it would jump on the spot.
-        if far2(x, y, f.x, f.y) * 4 < far * far { continue }
+        if far2(x, y, f.x, f.y) * 4 < far * far || p.map.at(x / UNIT, y / UNIT) == POST { continue }
         let chance = 60 + p.roll(41).to_i64()
         let d = if scared { p.danger(x, y) / 100 * chance } else { chance }
         if d > best { best = d; f.to_x = x; f.to_y = y; f.face = face }
+    }
+    if !scared && p.roll(5) != 0 {
+        if p.perch(frog) is .Some(l) {
+            f.to_x = l.x * UNIT
+            f.to_y = l.y * UNIT
+            f.face = toward_face(f.to_x - f.x, f.to_y - f.y)
+        }
     }
     f.from_x = f.x
     f.from_y = f.y

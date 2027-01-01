@@ -1,0 +1,302 @@
+/// The part of each pond that never moves, drawn once: the banks, the water, the lilies, the
+/// wood and the light.
+namespace client
+
+/// What is under somebody's feet. A rock or a log holds a frog, as a pad does.
+@derive(Copy, Eq)
+priv enum Floor { Water, Land, Wood, Pad }
+
+/// How far the shore is, in pixels: in the water from 1 on, and on land less.
+priv fn shore(m: pond.Map, x: i64, y: i64) -> i64 {
+    // The average of four places, without the corners of the cells.
+    (m.depth(x - 8, y - 8) + m.depth(x + 8, y - 8) + m.depth(x - 8, y + 8) + m.depth(x + 8, y + 8)) / 4 + pond.bumps(x + 64, y + 64, 21) / 32 - 4
+}
+
+/// The same for the whole picture, to ask many times.
+priv fn far_at(coast: [i16], x: i64, y: i64) -> i64 { coast[(std.num.clamp(y, 0, HEIGHT - 1) * WIDTH + x).to_u64()].to_i64() }
+
+priv fn floor(m: pond.Map, x: i64, y: i64) -> Floor {
+    let kind = m.at(x, y)
+    if kind == pond.WOOD { return .Wood }
+    if kind >= pond.ROCK { return .Pad }
+    for l in m.lilies { if (l.x - x) * (l.x - x) + (l.y - y) * (l.y - y) <= l.r * l.r && l.r > 0 { return .Pad } }
+    if shore(m, x, y) > 0 { .Water } else { .Land }
+}
+
+priv fn soil(t: Theme, look: u64, x: i64, y: i64, near: i64) -> u32 {
+    let grain = pond.speck(x, y)
+    let tone = pond.bumps(x, y, 40)
+    let c = if tone > 150 { lighter(t.grass, 16) } else if tone < 90 { darker(t.grass, 14) } else { t.grass }
+    if near > -2 { return darker(t.grass, 70) }
+    if near > -4 { return lighter(t.grass, 44) }
+    // Fallen leaves, petals and blades of grass.
+    if look == pond.FOREST && grain % 89 == 0 { return if grain % 2 == 0 { t.frog } else { t.gold } }
+    if look == pond.PASTEL && grain % 97 == 0 { return t.flower }
+    if pond.speck(x, y + 1) % 61 == 0 || grain % 61 == 0 { darker(c, 34) } else if grain % 83 == 0 { lighter(c, 40) } else { c }
+}
+
+priv fn deep(t: Theme, c: [i16], x: i64, y: i64, far: i64) -> u32 {
+    // Under the upper bank there is a cut of earth, and its shadow on the water.
+    let earth = darker(t.wood, 40)
+    if far_at(c, x, y - 3) <= 0 { return earth }
+    if far_at(c, x, y - 6) <= 0 { return if pond.speck(x / 2, y) % 5 == 0 { lighter(earth, 30) } else { darker(earth, 60) } }
+    if far_at(c, x, y - 7) <= 0 { return t.foam }
+    if far <= 1 { return t.foam }
+    if far_at(c, x, y - 12) <= 0 { return darker(t.water, 44) }
+    let grain = (pond.speck(x, y) % 14).to_i64()
+    if far + grain < 16 { lighter(t.water, 24) } else if far + grain < 58 { t.water } else { darker(t.water, 20) }
+}
+
+priv fn put(mut px: [u32], x: i64, y: i64, color: u32, t: u32) {
+    if x < 0 || y < 0 || x >= WIDTH || y >= HEIGHT { return }
+    let i = (y * WIDTH + x).to_u64()
+    px[i] = blend(px[i], color, t)
+}
+
+priv fn lily(mut px: [u32], t: Theme, l: pond.Lily) {
+    let r = l.r
+    let (nx, ny) = pond.toward(l.face, 256)
+    for dy in -r - 1..=r + 4 {
+        for dx in -r - 1..=r + 2 {
+            // Its shadow goes first, down and to the right.
+            if pond.length(dx - 1, dy - 3) <= r { put(mut px, l.x + dx, l.y + dy, darker(t.water, 90), 200) }
+        }
+    }
+    for dy in -r..=r {
+        for dx in -r..=r {
+            let d = pond.length(dx, dy)
+            if d > r { continue }
+            // The notch: a wedge that reaches the middle.
+            let ahead = dx * nx + dy * ny
+            let aside = (dx * ny - dy * nx).abs()
+            if ahead > 0 && aside * 9 < ahead * 4 && d > 1 { continue }
+            let rim = d >= r - 1 || (ahead > 0 && aside * 9 < ahead * 4 + 9 * 256 && d > 2)
+            let c = if rim { darker(t.leaf, 104) } else if dx + dy < -r { lighter(t.leaf, 52) } else if dx + dy > r * 7 / 8 { darker(t.leaf, 34) } else { t.leaf }
+            put(mut px, l.x + dx, l.y + dy, c, 256)
+        }
+    }
+    for k in 0..8u64 {
+        if k == l.face % 8 { continue }
+        let (ax, ay) = pond.toward(k, 3)
+        let (bx, by) = pond.toward(k, r - 4)
+        redraw.line(mut px, SIZE, l.x + ax, l.y + ay, l.x + bx, l.y + by, lighter(t.leaf, 76))
+    }
+    if l.flower {
+        let (x, y) = (l.x - nx * r / 900, l.y - ny * r / 900)
+        for k in 0..8u64 {
+            let (dx, dy) = pond.toward(k, 5)
+            redraw.circle(mut px, SIZE, x + dx, y + dy + 1, 2, darker(t.flower, 90))
+        }
+        for k in 0..8u64 {
+            let (dx, dy) = pond.toward(k, 4)
+            redraw.circle(mut px, SIZE, x + dx, y + dy, 2, if k % 2 == 0 { t.flower } else { lighter(t.flower, 110) })
+        }
+        redraw.circle(mut px, SIZE, x, y, 2, lighter(t.flower, 200))
+        redraw.circle(mut px, SIZE, x, y, 1, t.gold)
+    }
+}
+
+priv fn deck(mut px: [u32], t: Theme, cells: pond.Thing) {
+    if cells.w == 0 { return }
+    // Planks go across the way that is walked.
+    let d = Deck { x: cells.x * 16, y: cells.y * 16, w: cells.w * 16, h: cells.h * 16, along: cells.w > cells.h }
+    for y in d.y..d.y + d.h + 7 {
+        for x in d.x..d.x + d.w + 3 {
+            let on = x < d.x + d.w && y < d.y + d.h
+            if !on {
+                // The front edge, and then the shadow on the water.
+                if x < d.x + d.w && y < d.y + d.h + 3 { put(mut px, x, y, darker(t.wood, 120), 256) } else { put(mut px, x, y, t.ink, 70) }
+                continue
+            }
+            let (step, side) = if d.along { (x - d.x, y - d.y) } else { (y - d.y, x - d.x) }
+            let wide = if d.along { d.h } else { d.w }
+            let plank = step / 8
+            let tone = pond.speck(plank, d.w) % 3
+            let c = if tone == 0 { lighter(t.wood, 26) } else if tone == 1 { t.wood } else { darker(t.wood, 18) }
+            let c = if step % 8 == 7 { darker(t.wood, 110) }
+                else if step % 8 == 0 { lighter(t.wood, 60) }
+                else if (side == 4 || side == wide - 5) && step % 8 == 3 { darker(t.wood, 150) }
+                else if pond.speck(side / 7 + plank * 31, step) % 9 == 0 { darker(c, 30) } else { c }
+            put(mut px, x, y, if side == 0 || side == wide - 1 { darker(t.wood, 110) } else { c }, 256)
+        }
+    }
+}
+
+@derive(Copy)
+priv struct Deck { x: i64, y: i64, w: i64, h: i64, along: bool }
+
+/// A post where the wood ends.
+priv fn post(mut px: [u32], t: Theme, x: i64, y: i64) {
+    redraw.rect(mut px, SIZE, x - 1, y + 12, 9, 2, darker(t.water, 90))
+    redraw.rect(mut px, SIZE, x, y, 7, 13, t.ink)
+    redraw.rect(mut px, SIZE, x + 1, y + 1, 5, 11, darker(t.wood, 40))
+    redraw.rect(mut px, SIZE, x + 1, y + 1, 5, 4, lighter(t.wood, 70))
+    redraw.rect(mut px, SIZE, x + 2, y + 2, 2, 2, lighter(t.wood, 110))
+}
+
+/// Reeds with their brown heads, at the edge of the water.
+priv fn reeds(mut px: [u32], t: Theme, x: i64, y: i64, n: u64) {
+    for k in 0..n {
+        let s = pond.speck(x + k.to_i64(), y).to_i64()
+        let (bx, tall, lean) = (x + k.to_i64() * 3 + s % 2, 13 + s / 5 % 9, s / 50 % 5 - 2)
+        let green = if k % 2 == 0 { darker(t.leaf, 70) } else { darker(t.leaf, 24) }
+        redraw.line(mut px, SIZE, bx, y, bx + lean, y - tall, green)
+        redraw.line(mut px, SIZE, bx + 1, y, bx + lean * 2 + 1, y - tall * 2 / 3, lighter(green, 22))
+        if k % 2 == 0 {
+            redraw.rect(mut px, SIZE, bx + lean - 1, y - tall - 5, 3, 7, t.ink)
+            redraw.rect(mut px, SIZE, bx + lean, y - tall - 4, 1, 5, lighter(t.wood, 40))
+        }
+    }
+}
+
+priv fn tuft(mut px: [u32], t: Theme, x: i64, y: i64) {
+    for (dx, h) in [(-3i64, 3i64), (-1, 5), (1, 4), (3, 3)] {
+        redraw.line(mut px, SIZE, x + dx / 2, y, x + dx, y - h, darker(t.grass, 64))
+        redraw.pixel(mut px, SIZE, x + dx, y - h, lighter(t.grass, 50))
+    }
+}
+
+/// Warm light on all that is already drawn.
+priv fn light(mut px: [u32], t: Theme, x: i64, y: i64, r: i64) {
+    for dy in -r..=r {
+        for dx in -r..=r {
+            let d = pond.length(dx, dy * 5 / 4)
+            if d >= r { continue }
+            // In steps, as everything else here.
+            let k = (r - d) * 5 / r
+            put(mut px, x + dx, y + dy, t.gold, (k * 17).to_u32())
+        }
+    }
+}
+
+/// A dot of something with volume: `far` is from 0 in its middle to 256 in its edge.
+priv fn round(c: u32, far: i64, dx: i64, dy: i64, high: i64) -> u32 {
+    if far > 205 { darker(c, 140) } else if dy < -high / 3 && dx < high { lighter(c, 64) } else if dy > high / 3 { darker(c, 64) } else { c }
+}
+
+priv fn boulder(mut px: [u32], t: Theme, g: pond.Thing, wet: bool) {
+    let stone = blend(blend(t.water, redraw.rgb(150, 146, 140), 190), t.wood, 30)
+    let (w, h) = (g.w * 8 - 1, g.h * 8)
+    let (cx, cy) = (g.x * 16 + g.w * 8, g.y * 16 + g.h * 8 - 2)
+    for dy in -h - 1..=h + 6 {
+        for dx in -w - 2..=w + 2 {
+            let (x, y) = (cx + dx, cy + dy)
+            let bump = pond.bumps(x + 30, y + 30, 7) / 9
+            let far = dx * dx * 256 / (w * w) + dy * dy * 256 / (h * h) + bump - 14
+            if far > 256 {
+                let below = dx * dx * 256 / (w * w + 20) + (dy - 4) * (dy - 4) * 256 / (h * h)
+                if below < 262 { put(mut px, x, y, if wet { t.foam } else { t.ink }, if wet { if below > 226 { 200 } else { 60 } } else { 90 }) }
+                continue
+            }
+            let moss = dy < 0 && pond.bumps(x + 7, y * 2, 9) > 142
+            put(mut px, x, y, round(if moss { t.leaf } else if pond.speck(x, y) % 11 == 0 { darker(stone, 34) } else { stone }, far, dx, dy, h), 256)
+        }
+    }
+    redraw.line(mut px, SIZE, cx + w / 4, cy - h / 4, cx + w / 4 + 3, cy + h / 4, darker(stone, 120))
+}
+
+priv fn trunk(mut px: [u32], t: Theme, g: pond.Thing, wet: bool) {
+    let along = g.w > g.h
+    let long = (if along { g.w } else { g.h }) * 16
+    let bark = blend(t.wood, t.ink, 24)
+    for step in 0..long {
+        for side in -7..=8i64 {
+            let (x, y) = if along { (g.x * 16 + step, g.y * 16 + 7 + side) } else { (g.x * 16 + 8 + side, g.y * 16 + step) }
+            if side > 6 { put(mut px, x, y, if wet { t.foam } else { t.ink }, if wet { 150 } else { 80 }); continue }
+            let end = std.num.min(step, long - 1 - step)
+            if end == 0 && side.abs() > 4 { continue }
+            let edge = side.abs() >= 6 || end == 0
+            // The cut shows its rings.
+            let cut = if along { step > long - 8 } else { step > long - 7 }
+            let ring = pond.length(step - long + 4, side)
+            let c = if edge { t.ink } else if cut { if ring % 3 == 2 { darker(t.wood, 20) } else { lighter(t.wood, 104) } }
+                else if side < -3 { lighter(bark, 40) } else if side > 3 { darker(bark, 70) }
+                else if pond.speck(step / 5, side) % 4 == 0 { darker(bark, 84) } else { bark }
+            put(mut px, x, y, c, 256)
+        }
+    }
+    // Moss, and a twig.
+    for k in 0..4i64 {
+        let s = (pond.speck(g.x + k, g.y) % (long.to_u32() - 16)).to_i64() + 4
+        let (x, y) = if along { (g.x * 16 + s, g.y * 16 + 3) } else { (g.x * 16 + 5, g.y * 16 + s) }
+        redraw.rect(mut px, SIZE, x, y, 4, 2, t.leaf)
+        redraw.rect(mut px, SIZE, x + 1, y + 2, 2, 1, darker(t.leaf, 60))
+    }
+}
+
+priv fn bush(mut px: [u32], t: Theme, g: pond.Thing) {
+    let (w, top, left) = (g.w * 16, g.y * 16, g.x * 16)
+    for dx in 0..w { put(mut px, left + dx, top + 15, t.ink, 90); put(mut px, left + dx, top + 16, t.ink, 60) }
+    let green = blend(t.leaf, t.grass, 70)
+    for layer in 0..3i64 {
+        for k in 0..=g.w * 2 {
+            let (x, y) = (left + 6 + k * (w - 12) / (g.w * 2), top + 8 - (k % 2) * 3)
+            // The outline, the shade and the light, each one smaller and higher.
+            let (r, up, c) = if layer == 0 { (8i64, 0i64, t.ink) } else if layer == 1 { (7i64, 0i64, darker(green, 50)) } else { (5i64, 2i64, lighter(green, 22)) }
+            redraw.circle(mut px, SIZE, x, y - up, r, c)
+        }
+    }
+    for k in 0..g.w * 5 {
+        let n = pond.speck(left + k, top).to_i64()
+        let (x, y) = (left + 3 + n % (w - 6), top + 2 + n / 64 % 9)
+        redraw.rect(mut px, SIZE, x, y, 2, 2, if k % 2 == 0 { t.flower } else { lighter(green, 90) })
+    }
+}
+
+/// What stands up, in pixels: drawn with the hunters, so that they can go behind.
+priv fn post_at(m: pond.Map, k: u64) -> Option<(i64, i64)> {
+    let g = m.things[k]
+    if g.kind == pond.POST && g.w > 0 { .Some((g.x * 16 + 8, g.y * 16 + 13)) } else { .None }
+}
+
+priv fn lantern(mut px: [u32], t: Theme, x: i64, y: i64) { stamp(mut px, x - 6, y - 23, LANTERN_POST, Inks { o: t.ink, a: t.wood, d: t.gold }, false) }
+
+/// The ones of a pond, for a picture without hunters.
+pub fn lanterns(mut px: [u32], m: pond.Map) {
+    for k in 0..pond.THINGS { if post_at(m, k) is .Some(at) { lantern(mut px, theme(m.look), at.0, at.1) } }
+}
+
+/// Draws a pond without anybody.
+pub fn paint(mut px: [u32], m: pond.Map) {
+    if px.len < (WIDTH * HEIGHT).to_u64() { return }
+    let t = theme(m.look)
+    let coast: Vec<i16> = Vec.with_capacity<i16>((WIDTH * HEIGHT).to_u64())
+    for y in 0..HEIGHT { for x in 0..WIDTH { coast.push(shore(m, x, y).to_i16()) } }
+    let i: u64 = 0
+    for y in 0..HEIGHT {
+        for x in 0..WIDTH {
+            let far = coast[i].to_i64()
+            px[i] = if far <= 0 { soil(t, m.look, x, y, far) } else { deep(t, coast, x, y, far) }
+            i += 1
+        }
+    }
+    for l in m.lilies { if l.r > 0 { lily(mut px, t, l) } }
+    for d in m.decks { deck(mut px, t, d) }
+    for d in m.decks {
+        if d.w == 0 { continue }
+        let (x, y, w, h) = (d.x * 16, d.y * 16, d.w * 16, d.h * 16)
+        for (px0, py0) in [(x - 2, y - 6), (x + w - 5, y - 6), (x - 2, y + h - 6), (x + w - 5, y + h - 6)] {
+            // Not where it goes on, out of the picture or over other planks.
+            let outside = if d.w > d.h { if px0 < x { x - 8 } else { x + w + 8 } } else { px0 + 3 }
+            let beyond = if d.w > d.h { py0 + 6 } else if py0 < y { y - 8 } else { y + h + 8 }
+            if outside < 0 || outside >= WIDTH || beyond < 0 || beyond >= HEIGHT || m.at(outside, beyond) == pond.WOOD { continue }
+            post(mut px, t, px0, py0)
+        }
+    }
+    // Flowers and grass.
+    for k in 0..90i64 {
+        let (x, y) = ((pond.speck(k, 5) % 470).to_i64() + 5, (pond.speck(5, k) % 262).to_i64() + 6)
+        if shore(m, x, y) >= -5 || m.at(x, y) != pond.OPEN { continue }
+        if k % 4 == 0 {
+            for (dx, dy) in [(0i64, -1i64), (1, 0), (0, 1), (-1, 0)] { redraw.pixel(mut px, SIZE, x + dx, y + dy, if k % 8 == 0 { t.flower } else { t.belly }) }
+            redraw.pixel(mut px, SIZE, x, y, t.gold)
+        } else { tuft(mut px, t, x, y) }
+    }
+    for j in 0..pond.ROWS { for i in 0..pond.COLS { if m.at(i * 16, j * 16) == pond.REEDS { reeds(mut px, t, i * 16 + 2, j * 16 + 13, 5) } } }
+    for g in m.things {
+        if g.w == 0 { continue }
+        let wet = shore(m, g.x * 16 + g.w * 8, g.y * 16 + g.h * 16 + 2) > 0
+        match g.kind { 3 => boulder(mut px, t, g, wet), 4 => trunk(mut px, t, g, wet), 5 => bush(mut px, t, g), _ => {} }
+    }
+    for k in 0..pond.THINGS { if post_at(m, k) is .Some(at) { light(mut px, t, at.0, at.1 - 4, 58) } }
+}

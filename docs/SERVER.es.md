@@ -1,4 +1,4 @@
-# Pon Frog Hunt en un servidor pequeño
+# Pon Red Frog Hunt en un servidor pequeño
 
 [English](SERVER.md) · **Español**
 
@@ -65,6 +65,10 @@ Pide el token, descarga `cloudflared` de Cloudflare y comprueba cada parte. Al f
 
 Si se para a la mitad, ejecútalo otra vez: sigue con lo que haya.
 
+## Ponlo al día
+
+Haz el paquete otra vez y repite el paso 3: cópialo, descomprímelo y ejecuta `install.sh` con la misma dirección. Conserva el token y tus límites, y no toca Cloudflare. Las partidas de ese momento terminan. Quien tenga la página abierta debe recargarla.
+
 ## Cuídalo
 
 | Para | Ejecuta |
@@ -74,7 +78,6 @@ Si se para a la mitad, ejecútalo otra vez: sigue con lo que haya.
 | Leer sus mensajes | `journalctl -u red-frog -u red-frog-page -u red-frog-tunnel -n 50` |
 | Arrancarlo otra vez. Termina las partidas | `sudo systemctl restart red-frog` |
 | Pararlo todo | `sudo systemctl stop red-frog red-frog-page red-frog-tunnel` |
-| Ponerlo al día, también `cloudflared` | Haz el paquete otra vez y repite el paso 3. Conserva el token |
 | Cambiar el token | `sudo rm /etc/red-frog/token`, y otra vez `install.sh` |
 | Quitarlo | `sudo ./install.sh --remove`. Luego borra el túnel y su dirección en Cloudflare |
 

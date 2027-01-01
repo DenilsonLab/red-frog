@@ -1,137 +1,123 @@
-/* The page is the pond: its colors are the ones of client/draw.blood. */
+/* The colors of each pond come from client/theme.blood: game.js sets them. These are the first ones. */
+@font-face { font-family: Jersey; src: url(jersey.woff2) format("woff2"); font-display: swap; }
+
 :root {
-  --deep: #1a5c68;
-  --water: #247c82;
-  --foam: #e6f6f2;
-  --ink: #12333a;
-  --leaf: #a9d77c;
-  --leaf-rim: #32703a;
-  --straw: #f6cf6a;
-  --straw-rim: #7a4f16;
+  --water: #3a7d8c;
+  --leaf: #6bae66;
+  --wood: #8b5a2b;
+  --grass: #7fb45a;
+  --frog: #d94e4e;
+  --belly: #f7e3c6;
+  --gold: #f4c542;
+  --ink: #2a1c1c;
+  --plank: color-mix(in srgb, var(--wood) 74%, var(--ink));
+  --rim: color-mix(in srgb, var(--wood) 34%, var(--ink));
   --unit: 8px;
-  --stage: min(100vw, calc((100dvh - 19 * var(--unit)) * 16 / 9));
+  --sign: 232px;
   color-scheme: light;
 }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html { height: 100%; }
+html { background: var(--water); scroll-behavior: smooth; }
 
 body {
   margin: 0;
-  min-height: 100dvh;
-  display: grid;
-  grid-template-rows: auto auto auto 1fr;
-  justify-items: center;
-  background: var(--deep);
-  color: var(--foam);
-  font: 600 1rem/1.4 ui-rounded, "Hiragino Maru Gothic ProN", "Arial Rounded MT Bold", Nunito, "Trebuchet MS", sans-serif;
+  color: var(--belly);
+  font: 400 1.375rem/1.2 Jersey, ui-rounded, "Trebuchet MS", sans-serif;
   touch-action: manipulation;
   overscroll-behavior: none;
 }
 
-p, h2, ol { margin: 0; padding: 0; }
-ol { list-style: none; }
+p, h1, h2, h3, h4, ol, ul, dl, dd { margin: 0; padding: 0; }
+ol, ul { list-style: none; }
+canvas, img { display: block; image-rendering: pixelated; }
+b { font-variant-numeric: tabular-nums; }
 
-.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* Wood: a dark rim, planks and a nail in each corner */
+
+.board {
+  --nail: radial-gradient(circle, var(--gold) 0 2px, var(--rim) 2px 3.5px, transparent 4px);
+  color: var(--belly);
+  border: 4px solid var(--rim);
+  border-radius: 6px;
+  box-shadow: inset 0 3px color-mix(in srgb, var(--wood) 70%, var(--belly)), inset 0 -4px color-mix(in srgb, var(--plank) 70%, var(--ink)), 0 6px 0 rgb(0 0 0 / .28);
+  background:
+    var(--nail) 6px 6px / 12px 12px no-repeat,
+    var(--nail) calc(100% - 6px) 6px / 12px 12px no-repeat,
+    var(--nail) 6px calc(100% - 8px) / 12px 12px no-repeat,
+    var(--nail) calc(100% - 6px) calc(100% - 8px) / 12px 12px no-repeat,
+    repeating-linear-gradient(var(--plank) 0 37px, color-mix(in srgb, var(--plank) 70%, var(--rim)) 37px 40px);
+  outline: none;
+}
 
 /* Controls */
 
-button, input { font: inherit; color: var(--ink); min-height: 44px; border-radius: 12px; }
-
+button, input { font: inherit; min-height: 44px; border-radius: 4px; }
 button {
-  padding: 0 calc(2 * var(--unit));
-  border: 2px solid var(--leaf-rim);
-  background: var(--foam);
+  --face: color-mix(in srgb, var(--leaf) 72%, var(--belly));
+  padding: 0 calc(2 * var(--unit)) 3px;
+  border: 3px solid var(--ink);
+  color: var(--ink);
+  background: var(--face);
+  box-shadow: inset 0 3px color-mix(in srgb, var(--face) 60%, #fff), inset 0 -5px color-mix(in srgb, var(--face) 74%, var(--ink));
   cursor: pointer;
   touch-action: manipulation;
 }
-button.main { background: var(--straw); border-color: var(--straw-rim); }
-button:hover { filter: brightness(1.05); }
-button:active { translate: 0 1px; }
-button:disabled { filter: grayscale(.7); opacity: .65; cursor: default; }
-:focus-visible { outline: 3px solid var(--straw); outline-offset: 2px; }
-.pad :focus-visible { outline-color: var(--ink); }
+button.main { --face: color-mix(in srgb, var(--frog) 80%, #7a1420); color: #fff; }
+button:hover { filter: brightness(1.08); }
+button:active { translate: 0 2px; }
+button:disabled { filter: grayscale(.6); opacity: .6; cursor: default; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 
-input { width: 100%; padding: 0 calc(1.5 * var(--unit)); border: 2px solid var(--leaf-rim); background: #fff; }
-input::placeholder { color: #6b8288; opacity: 1; }
+input { width: 100%; padding: 0 calc(1.5 * var(--unit)); border: 3px solid var(--ink); color: #2a1c1c; background: #fff8ea; }
+input::placeholder { color: #7d6a5c; opacity: 1; }
+.pair { display: grid; grid-template-columns: 1fr auto; gap: var(--unit); }
 
-/* Above the pond */
+/* The first screen: the pond, and the sign at its side */
 
-#hud {
-  width: var(--stage);
-  min-height: calc(6 * var(--unit));
-  padding: var(--unit);
-  display: flex;
-  align-items: center;
-  gap: calc(2 * var(--unit));
+#stage {
+  position: relative;
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: var(--pond) auto;
+  place-content: center;
+  align-items: start;
+  gap: calc(1.5 * var(--unit)) calc(2 * var(--unit));
+  background: radial-gradient(circle at 30% 20%, color-mix(in srgb, var(--grass) 82%, var(--ink)) 0 2px, transparent 2.5px) 0 0 / 34px 34px, color-mix(in srgb, var(--grass) 74%, var(--ink));
+  --pond: min(calc(100vw - var(--sign) - 6 * var(--unit)), calc((100dvh - 9 * var(--unit)) * 16 / 9));
 }
-#clock { font-size: 1.75rem; line-height: 1; font-variant-numeric: tabular-nums; min-width: 2.6ch; }
-#clock:empty { display: none; }
-#clock.soon { color: var(--straw); }
-#scores { display: flex; flex-wrap: wrap; gap: 2px calc(1.5 * var(--unit)); min-width: 0; }
-#scores li { display: flex; align-items: center; gap: 6px; }
-#scores .you { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
-.away { opacity: .55; }
-b { font-variant-numeric: tabular-nums; }
+main { position: relative; aspect-ratio: 16 / 9; }
+#pond { width: 100%; height: 100%; touch-action: none; outline: none; }
+body:is([data-screen=lobby], [data-screen=playing]) main { box-shadow: 0 0 0 4px var(--rim), 0 6px 0 4px rgb(0 0 0 / .28); }
 
-/* The straw hat of each player */
-.hat {
-  flex: none;
-  width: 18px; height: 18px;
-  border-radius: 50%;
-  border: 2px solid var(--straw-rim);
-  background: radial-gradient(circle, #eec870 0 22%, var(--ribbon) 24% 52%, #eec870 55%);
-}
+/* In the menu, the pond is the whole screen. */
+body:is([data-screen=menu], [data-screen=loading]) #stage { display: block; height: 100dvh; min-height: 620px; }
+body:is([data-screen=menu], [data-screen=loading]) main { height: 100%; aspect-ratio: auto; }
+body:is([data-screen=menu], [data-screen=loading]) #pond { object-fit: cover; }
+body[data-screen=results] #stage { --pond: min(calc(100vw - 4 * var(--unit)), calc((100dvh - 4 * var(--unit)) * 16 / 9)); }
 
-/* The pond */
-
-main { position: relative; width: var(--stage); aspect-ratio: 16 / 9; }
-#pond { display: block; width: 100%; height: 100%; image-rendering: pixelated; touch-action: none; outline: none; }
-
-/* A lily pad, with its notch, for the menu and the results */
-.pad {
+#menu, #results {
   position: absolute;
   inset: 50% auto auto 50%;
   translate: -50% -50%;
-  width: 408px;
-  height: 408px;
-  padding: 42px 66px 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  color: var(--ink);
-  outline: none;
-  isolation: isolate;
+  width: min(360px, calc(100vw - 4 * var(--unit)));
+  padding: calc(3 * var(--unit));
 }
-.pad::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: 50%;
-  border: 6px solid var(--leaf-rim);
-  background: repeating-conic-gradient(from 12deg, #9ccb70 0 1.2deg, var(--leaf) 1.2deg 30deg);
-  /* The notch points up and to the right, and stops before the words. */
-  mask: conic-gradient(from 38deg, transparent 0 17deg, #000 17deg), radial-gradient(circle closest-side, #000 68%, transparent 68.5%);
-}
-
-#title { width: 156px; height: 90px; image-rendering: pixelated; margin-bottom: 8px; }
-form { width: 100%; display: grid; gap: 5px; }
-form .main { margin: 5px 0 6px; }
-label { font-size: .9375rem; line-height: 1.25; }
-.pair { display: grid; grid-template-columns: 1fr auto; gap: var(--unit); padding: 0 var(--unit); }
+#menu { margin-top: 20px; }
+/* The frog sits on the board. */
+#menu img { position: absolute; left: 50%; top: -78px; translate: -50% 0; transform-origin: 50% 88%; }
+h1, h2, h3, h4 { font-weight: 400; }
+h1 { font-size: 3.25rem; line-height: 1; text-align: center; color: var(--gold); text-shadow: 0 3px 0 var(--ink), 2px 0 0 var(--ink), -2px 0 0 var(--ink), 0 -2px 0 var(--ink); margin: 2px 0 14px; white-space: nowrap; }
+form { display: grid; gap: 6px; }
+form .main { margin: 8px 0 10px; font-size: 1.625rem; min-height: 50px; }
+label { line-height: 1.2; }
 #code { text-transform: uppercase; letter-spacing: .12em; }
-#problem { min-height: 1.25em; line-height: 1.25; font-size: .9375rem; text-align: center; padding: 0 calc(3 * var(--unit)); color: #8c1d18; }
+#problem { min-height: 1.3em; line-height: 1.25; text-align: center; color: var(--gold); }
 
-#results { padding-top: 62px; gap: 6px; }
-#results h2 { font-size: 1.375rem; line-height: 1.15; text-align: center; text-wrap: balance; margin-bottom: 8px; }
-#ranking { width: 184px; margin-bottom: auto; }
-#ranking li { display: flex; align-items: center; gap: var(--unit); line-height: 1.3; }
-#ranking li span:last-of-type { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-#ranking b { margin-left: auto; }
-#results button { width: 176px; }
-#results #exit { width: 120px; margin-bottom: 34px; }
+#results:focus-visible { outline: none; }
+#results h2 { font-size: 2.5rem; line-height: 1.1; text-align: center; text-wrap: balance; color: var(--gold); text-shadow: 0 3px 0 var(--ink); margin-bottom: 12px; }
+#results .pair { margin-top: 14px; }
 
 #notice {
   position: absolute;
@@ -140,63 +126,155 @@ label { font-size: .9375rem; line-height: 1.25; }
   width: max-content;
   max-width: 92%;
   padding: 6px calc(2 * var(--unit));
-  border-radius: 12px;
+  border-radius: 4px;
   background: var(--ink);
   text-align: center;
 }
 #notice:empty { display: none; }
 
-/* Under the pond */
+/* The sign: only there while a room waits or plays */
 
-#lobby { width: var(--stage); padding: var(--unit); display: flex; flex-wrap: wrap; align-items: center; gap: var(--unit) calc(1.5 * var(--unit)); }
-#room { font-size: 1.5rem; line-height: 1; letter-spacing: .1em; margin-left: 4px; user-select: all; }
-#help { padding: var(--unit); text-align: center; }
+#sign { width: var(--sign); padding: 18px 12px 16px; }
+#clock { font-size: 3.5rem; line-height: 1; text-align: center; font-variant-numeric: tabular-nums; margin-bottom: 12px; text-shadow: 0 3px 0 var(--ink); }
+#clock:empty { display: none; }
+#clock.soon { color: var(--gold); }
 
-#controls { display: none; width: 100%; grid-row: 4; }
+#scores li, #ranking li {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--unit);
+  height: 40px;
+  padding: 0 10px 0 6px;
+  border-left: 6px solid var(--seat);
+  background: color-mix(in srgb, var(--ink) 62%, transparent);
+}
+#scores, #ranking { display: grid; gap: 4px; }
+#scores canvas, #ranking canvas { width: 30px; height: 25px; }
+#scores span, #ranking span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#scores b, #ranking b { font-size: 1.75rem; line-height: 1; }
+li.you { background: color-mix(in srgb, var(--seat) 34%, var(--ink)); }
+li.first b { color: var(--gold); }
+li.away { opacity: .5; }
+
+#lobby { display: grid; gap: var(--unit); margin-top: 14px; }
+#room { font-size: 2.25rem; line-height: 1; letter-spacing: .08em; user-select: all; color: var(--gold); }
+#lobby p:first-child { display: flex; align-items: baseline; justify-content: space-between; }
+#wait { line-height: 1.25; }
+
+#help { grid-column: 1 / -1; text-align: center; }
+#more { position: absolute; inset: auto auto 14px 50%; translate: -50% 0; padding: 8px 14px; color: #fff; background: rgb(0 0 0 / .5); border-radius: 4px; text-underline-offset: 4px; white-space: nowrap; }
+
+#controls { display: none; }
 #stick, #throw { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-#stick { position: relative; width: 148px; height: 148px; border-radius: 50%; border: 3px solid #6fb9b4; background: var(--water); }
-#stick i { position: absolute; inset: 42px; border-radius: 50%; background: var(--leaf); border: 3px solid var(--leaf-rim); }
-#throw { width: 116px; height: 116px; border-radius: 50%; font-size: 1.25rem; background: conic-gradient(var(--foam) var(--ready, 100%), #7fb5b3 0); border: 5px solid var(--straw-rim); }
+#stick { position: relative; width: 140px; height: 140px; border-radius: 50%; border: 4px solid var(--rim); background: var(--plank); }
+#stick i { position: absolute; inset: 38px; border-radius: 50%; background: var(--leaf); border: 4px solid var(--ink); }
+#throw { width: 112px; height: 112px; border-radius: 50%; font-size: 1.5rem; color: var(--ink); box-shadow: none; border: 5px solid var(--rim); background: conic-gradient(var(--gold) var(--ready, 100%), color-mix(in srgb, var(--gold) 40%, var(--ink)) 0); }
 
 /* What each moment shows */
 
 body:not([data-screen=menu]) #menu,
+body:not([data-screen=menu]) #more,
+body:not([data-screen=menu]) #made,
 body:not([data-screen=results]) #results,
 body:not([data-screen=lobby]) #lobby,
-body:is([data-screen=menu], [data-screen=loading], [data-screen=results]) #help { display: none; }
-body:is([data-screen=menu], [data-screen=loading]) #hud { visibility: hidden; }
+body:not([data-screen=lobby], [data-screen=playing]) :is(#sign, #help) { display: none; }
+
+/* How it was made */
+
+#made { background: color-mix(in srgb, var(--water) 52%, #10181c); color: #fdf3e2; padding: 72px calc(3 * var(--unit)) 96px; }
+#made > * { max-width: 960px; margin: 0 auto 72px; }
+#made p, #made dd, #made table { font: 400 1.0625rem/1.6 ui-rounded, "Hiragino Maru Gothic ProN", Nunito, "Trebuchet MS", sans-serif; }
+#made p { max-width: 66ch; }
+#made p + p, #made ul + button, #made button + p, #made .wide + p, #made dl + p { margin-top: 16px; }
+#made h2 { font-size: clamp(3rem, 9vw, 4.5rem); line-height: 1; margin-bottom: 20px; color: var(--gold); }
+#made h3 { font-size: 2.125rem; line-height: 1.15; margin-bottom: 12px; }
+#made h4 { font-size: 1.5rem; line-height: 1.2; margin-bottom: 6px; color: var(--gold); }
+#made a { color: var(--gold); text-underline-offset: 4px; display: block; }
+#maps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 12px; margin: 20px 0 12px; }
+#maps canvas { width: 100%; aspect-ratio: 16 / 9; background: var(--water); border: 4px solid var(--rim); }
+#made dl { display: grid; grid-template-columns: max-content 1fr; gap: 10px 24px; align-items: baseline; }
+#made dt { font-size: 1.5rem; color: var(--gold); }
+#made .figures dt { font-size: 2.25rem; }
+.parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 36px 48px; }
+pre { margin: 12px 0 0; padding: 10px 14px; overflow-x: auto; border-left: 4px solid var(--frog); background: rgb(0 0 0 / .3); font: 400 .9375rem/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+.wide { overflow-x: auto; }
+#made table { border-collapse: collapse; min-width: 760px; font-size: 1rem; line-height: 1.35; }
+#made :is(td, th) { padding: 10px 14px 10px 0; text-align: left; vertical-align: top; font-weight: 400; border-bottom: 2px solid rgb(255 255 255 / .14); }
+#made thead th { font: 400 1.25rem Jersey, sans-serif; color: var(--gold); }
+#made :is(td:nth-child(2), th:nth-child(2)) { background: color-mix(in srgb, var(--frog) 42%, transparent); padding-left: 14px; }
+#made td:nth-child(3), #made th:nth-child(3) { padding-left: 14px; }
+
+/* Small screens */
+
+@media (pointer: coarse), (max-width: 760px) { #help { display: none !important; } }
+
+@media (max-width: 760px) and (orientation: portrait) {
+  body:not([data-screen=menu], [data-screen=loading]) #stage { --pond: 100vw; grid-template-columns: 100vw; grid-template-rows: auto auto 1fr; place-content: start; height: 100dvh; min-height: 0; gap: 0; }
+  body:is([data-screen=lobby], [data-screen=playing]) main { box-shadow: 0 4px 0 var(--rim); }
+  #sign { width: calc(100vw - 16px); margin: 12px 8px 0; padding: 12px; }
+  body[data-screen=playing] #sign { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center; }
+  #clock { font-size: 2.75rem; margin: 0; }
+  /* While they wait there are no points, so there is room for two columns. */
+  body[data-screen=lobby] #scores { grid-template-columns: 1fr 1fr; }
+  #scores { gap: 2px; }
+  #scores li { height: 24px; grid-template-columns: 24px minmax(0, 1fr) auto; font-size: 1.1875rem; }
+  #scores canvas { width: 24px; height: 20px; }
+  #scores b { font-size: 1.375rem; }
+  #lobby { grid-template-columns: 1fr 1fr; }
+  #lobby p { grid-column: 1 / -1; }
+  /* The board of the winner is larger than the pond, and hangs over it. */
+  body[data-screen=results] #stage { grid-template-rows: auto; align-content: center; }
+}
 
 @media (pointer: coarse) {
-  :root { --stage: 100vw; }
-  #help { display: none; }
   body:is([data-screen=lobby], [data-screen=playing]) #controls {
     display: flex;
     justify-content: space-between;
     align-items: center;
     align-self: end;
-    padding: calc(2 * var(--unit)) calc(3 * var(--unit)) max(calc(2 * var(--unit)), env(safe-area-inset-bottom));
+    grid-column: 1 / -1;
+    padding: 8px calc(2 * var(--unit)) max(var(--unit), env(safe-area-inset-bottom));
   }
-  /* On its side, the pond takes the screen and the hands go over it. */
+  /* On its side: the sign at the left, the pond at the right, and the hands over both. */
   @media (orientation: landscape) {
-    :root { --stage: min(100vw, calc(100dvh * 16 / 9)); }
-    body { grid-template-rows: auto; place-content: center; }
-    #hud { position: fixed; z-index: 2; inset: 0 auto auto 0; width: 100%; padding: 4px max(12px, env(safe-area-inset-left)); text-shadow: 0 0 3px var(--ink), 0 0 3px var(--ink), 0 1px 0 var(--ink); pointer-events: none; }
-    #lobby { position: fixed; z-index: 2; inset: auto auto 6px 50%; translate: -50% 0; width: max-content; max-width: calc(100vw - 330px); justify-content: center; border-radius: 16px; background: var(--deep); }
-    body:is([data-screen=lobby], [data-screen=playing]) #controls { position: fixed; inset: auto 0 0; pointer-events: none; }
-    #stick, #throw { pointer-events: auto; opacity: .82; }
+    :root { --sign: max(150px, calc(100vw - 100dvh * 16 / 9 - 8px)); }
+    body:is([data-screen=lobby], [data-screen=playing]) #stage { --pond: min(calc(100vw - var(--sign) - 8px), calc(100dvh * 16 / 9)); grid-template-columns: var(--sign) var(--pond); gap: 8px; }
+    body:is([data-screen=lobby], [data-screen=playing]) main { grid-area: 1 / 2; }
+    #sign { grid-area: 1 / 1; padding: 6px; }
+    #clock { font-size: 1.75rem; margin-bottom: 3px; }
+    #scores { gap: 1px; }
+    #scores li { height: 18px; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; padding: 0 6px 0 4px; font-size: 1.0625rem; }
+    #scores canvas { display: none; }
+    #scores b { font-size: 1.1875rem; }
+    #lobby { margin-top: 6px; gap: 4px; }
+    #lobby p { font-size: 1.0625rem; }
+    #room { font-size: 1.625rem; }
+    #lobby button { min-height: 40px; }
+    #stick { width: 116px; height: 116px; }
+    #stick i { inset: 30px; }
+    body:is([data-screen=lobby], [data-screen=playing]) #controls { position: fixed; z-index: 2; inset: auto 0 0; pointer-events: none; }
+    #stick, #throw { pointer-events: auto; opacity: .8; }
+    body[data-screen=lobby] #controls { display: none; }
   }
 }
 
-/* A phone in its natural position: the menu is larger than the pond, and hangs over it. */
-@media (max-width: 760px) and (orientation: portrait) {
-  body:is([data-screen=menu], [data-screen=results]) main { margin-top: max(calc((100dvh - 56.25vw) / 2 - 90px), 80px); }
-  .pad { scale: min(1, calc(100vw / 424px)); }
+/* A short screen: the boards get smaller. */
+@media (max-height: 560px) {
+  body:is([data-screen=menu], [data-screen=loading]) #stage { min-height: 360px; }
+  #menu { scale: .74; margin-top: 20px; }
+  #results { scale: .8; width: min(640px, 120vw); }
+  #ranking { grid-template-rows: repeat(4, auto); grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  #more { display: none; }
 }
-/* A short screen: the pad keeps its place and gets smaller. */
-@media (max-height: 470px) { .pad { scale: .86; } }
-@media (max-height: 380px) { .pad { scale: .8; } }
 
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 @media (prefers-reduced-motion: no-preference) {
-  body[data-screen=results] .pad { animation: float-in .45s cubic-bezier(.2, .9, .3, 1.1); }
-  @keyframes float-in { from { rotate: -14deg; opacity: 0; } }
+  /* The boards drop on their ropes, and the frog breathes. */
+  :is(#results, #sign) { transform-origin: 50% -40px; animation: drop .5s cubic-bezier(.2, 1.3, .4, 1); }
+  @keyframes drop { from { transform: translateY(-60px) rotate(-4deg); opacity: 0; } }
+  #menu img { animation: breathe 2.4s steps(6) infinite; }
+  @keyframes breathe { 50% { transform: scale(1.05, .94); } }
+  #clock.soon { animation: beat 1s steps(4) infinite; }
+  @keyframes beat { 0% { transform: scale(1.14); } 40% { transform: none; } }
 }

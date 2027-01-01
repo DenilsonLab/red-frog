@@ -1,0 +1,72 @@
+# How Red Frog Hunt was made
+
+**English** · [Español](HOW-IT-WAS-MADE.es.md)
+
+The game is written in [Blood](https://blood-lang.org) from end to end: the server that sends the page, the one that runs the matches, the rules, the maps and every pixel of the pond. Only the buttons, the menu and the table of points are plain HTML, CSS and JavaScript. The page tells a shorter version of this, under the pond.
+
+## Three programs, and each works alone
+
+| Program | What it does |
+|---|---|
+| [red-https](https://github.com/DenilsonLab/red-https) | Sends the page over HTTPS. Its files are in memory from the start, so no request touches the disk |
+| [red-sync](https://github.com/DenilsonLab/red-sync) | The rooms: codes, seats, encrypted connections and coming back after a cut. It knows nothing about frogs |
+| red-frog | The frogs: rules, maps and drawing |
+
+## A new pond for each match
+
+The server sends one number of 32 bits, and each browser builds the same map from it, with the same code (`pond/map.blood`).
+
+1. One of six shapes of water: a lake, a river, a lake with an island, islands, a marsh, or water nearly everywhere.
+2. The planks that go with it: a pier, two bridges, two ways that cross.
+3. What is in the way: rocks, logs, bushes and lanterns, 6 to 9 of them. There are always two free cells between them, so there is always a path.
+4. In two of every three maps, two whirlpools far from each other.
+5. Lilies, where frogs like to rest, and reeds near the shore.
+
+Each thing has a limited number of tries to find its place, so making a map always ends. A map with few lilies is made again, at most three times.
+
+A bad map would spoil a match, so a test looks for traps: a place without a way out, a frog that no net reaches, a player who starts inside of something. It went through 320,000 maps without finding one. We also broke the generator on purpose, to see that the test notices.
+
+## Points that nobody can forge
+
+- A page sends which buttons are pressed, and nothing else. The server moves the hunters, decides what each net catches, and counts. No message says "I have 10 points".
+- The number of the map says nothing about where the next frog will come out: they come from two different halves of the seed.
+- In `tests/e2e.mjs`, a player called Eve sends made-up states and points through her real connection during a whole match. She ends with 0.
+- The table is only there during the match, and nothing is stored.
+
+What remains open, as in any game, is a program that presses the buttons well for somebody. It would still have to play by the rules.
+
+## What Blood brings
+
+| What we use | What for |
+|---|---|
+| The same code for the processor of the server and for WebAssembly | The page runs your moves ahead of the server, with the same rules, collisions and map. Both always agree |
+| `caps: []` in each package | `pond/`, `client/` and the library that draws use no disk, network or clock. If one tried, it wouldn't compile |
+| Tests with `seed` and `std.Tape` | Random moves, maps and bytes. When one fails, Blood makes the case smaller and prints the command that repeats it |
+| Checks that stay in the fast build | Going out of a list, or past the largest number, stops the program instead of writing over something else |
+| Ownership, without a garbage collector | No pause in the middle of a frame, and a server that needs little memory |
+| `needs` and `fails` in each function | You read in its first line what it touches and how it can fail |
+
+### Next to other languages
+
+| What this game needs | Blood | JavaScript | C | Go | Rust |
+|---|---|---|---|---|---|
+| The same rules on the server and in the page | Yes | Yes | Yes | Yes, carrying its runtime | Yes |
+| No garbage collector | Yes | No | Yes | No | Yes |
+| Stops when it goes out of a list | Yes | Gives `undefined` | No | Yes | Yes |
+| Stops when a number overflows, in the fast build | Yes | Loses precision | No | No | Only if you turn it on |
+| The compiler limits what each library can touch | Yes | No | No | No | No |
+| Random tests that shrink the failure | In the language | With a library | With a library | In its tools | With a library |
+
+This game could be written in any of them, and Rust comes closest. What Blood does is give all of it together, and from the start. We didn't write the game again in the others, so we don't say that it would be slower. And the others have what Blood doesn't: years of use, many libraries, and people who audited them.
+
+## What it weighs
+
+| | |
+|---|---|
+| Rules, maps and drawing for the browser | 203 KB, 69 compressed |
+| To draw a frame with 8 hunters | 0.5 ms. A screen of 60 Hz gives 16 |
+| To make a map and paint it | 12 ms, once for each match |
+| The match server, with nobody playing | 3.5 MB of memory |
+| The match server with 160 players in 20 rooms | 5 MB, and 3% of one processor |
+
+Measured in a virtual machine with 4 processors: the browser part with Node 22, and the players from the same machine, without certificates. Your device will give other numbers.
