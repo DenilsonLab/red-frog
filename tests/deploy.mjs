@@ -79,7 +79,7 @@ try {
   };
   const ann = await enter("Ann");
   const ben = await enter("Ben", `?room=${await ann.textContent("#room")}`);
-  await ben.click("#start");
+  await ann.click("#start");
   await ann.waitForSelector("body[data-screen=playing]", { timeout: 10_000, state: "attached" });
   assert.deepEqual(errors, []);
   console.log("pass a match through nginx");

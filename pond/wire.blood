@@ -12,6 +12,9 @@ pub struct View {
     /// The seat of this page, and the number of the last of its moves that is already counted.
     pub you: u64 = 0,
     pub ack: u16 = 0,
+    /// Who starts the matches, or a room for anybody, where they start by themselves.
+    pub host: u64 = 0,
+    pub open: bool = false,
     pub hunters: [Hunter; 8] = [Hunter {}; 8],
     pub frogs: [Seen; 22] = [Seen {}; 22],
 }
@@ -35,6 +38,7 @@ pub fn Pond.write(p: Pond, you: u64, mut out: std.bytes.Bytes) {
     out.push_u16_le(p.left.to_u16())
     out.push_byte(you.to_u8())
     out.push_u16_le(p.hunters[you].ack)
+    out.push_byte(p.host.to_u8() | (if p.open { 128 } else { 0 }))
     out.push_byte(p.players().to_u8())
     for i in 0..SEATS {
         let h = p.hunters[i]
@@ -42,7 +46,7 @@ pub fn Pond.write(p: Pond, you: u64, mut out: std.bytes.Bytes) {
         out.push_byte(i.to_u8() | (if h.online { 128 } else { 0 }))
         out.push_u16_le(h.body.x.to_u16())
         out.push_u16_le(h.body.y.to_u16())
-        out.push_byte(h.body.face.to_u8())
+        out.push_byte(h.body.head.to_u8())
         out.push_byte(h.body.cool.to_u8())
         out.push_byte(h.body.swing.to_u8())
         out.push_byte(if h.body.dizzy { 1 } else { 0 })
@@ -80,7 +84,10 @@ priv fn Reader.pair(mut r: Reader, b: [u8]) -> u64 {
 pub fn View.read(b: [u8]) -> Option<View> {
     let r = Reader { at: 0, short: false }
     let v = View { phase: r.byte(b).to_u8(), look: r.byte(b), seed: r.pair(b) | (r.pair(b) << 16), left: r.pair(b), you: r.byte(b), ack: r.pair(b).to_u16() }
-    if v.you >= SEATS || v.phase > RESULTS || v.look >= LOOKS { return .None }
+    let host = r.byte(b)
+    v.host = host & 127
+    v.open = host >= 128
+    if v.you >= SEATS || v.host >= SEATS || v.phase > RESULTS || v.look >= LOOKS { return .None }
     let count = r.byte(b)
     for _ in 0..count {
         let who = r.byte(b)
@@ -88,7 +95,7 @@ pub fn View.read(b: [u8]) -> Option<View> {
         if i >= SEATS { return .None }
         let x = r.pair(b).to_i64()
         let y = r.pair(b).to_i64()
-        let body = Body { x, y, face: r.byte(b) % 8, cool: r.byte(b), swing: r.byte(b), dizzy: r.byte(b) == 1, nx: r.pair(b).to_i64(), ny: r.pair(b).to_i64() }
+        let body = Body { x, y, head: r.byte(b) % HEADS, cool: r.byte(b), swing: r.byte(b), dizzy: r.byte(b) == 1, nx: r.pair(b).to_i64(), ny: r.pair(b).to_i64() }
         let h = Hunter { here: true, online: who >= 128, body, score: r.pair(b), size: r.byte(b) }
         if h.size > 48 { return .None }
         for k in 0..h.size { h.letters[k] = r.byte(b).to_u8() }

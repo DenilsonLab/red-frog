@@ -11,7 +11,7 @@ Spanish: [SKILL.es.md](SKILL.es.md). For people: [the guide](../../docs/GUIDE.md
 
 ## Build and run
 
-You need Blood 0.0.29, and git access to `DenilsonLab/red-sync`, which is private. The build downloads it, and redraw too.
+You need Blood 0.0.29 and git. The build downloads red-sync and redraw.
 
 ```bash
 ./build.sh          # out/red-frog (server) and out/web (page)
@@ -26,7 +26,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory out/web     # another t
 
 Open <http://localhost:8000>. The page looks for the match server on its own host, port 9443.
 
-With certificates you also need [red-https](https://github.com/DenilsonLab/red-https) (private) next to this folder, and OpenSSL:
+With certificates you also need [red-https](https://github.com/DenilsonLab/red-https) next to this folder, and OpenSSL:
 
 ```bash
 (cd ../red-https && blood build red_https_cli.main --release -o out/red-https)
@@ -67,6 +67,8 @@ Certificates are read once, at the start. Rooms live in memory: a restart ends t
 | What | Where |
 |---|---|
 | Rules, constants, frogs, points | `pond/pond.blood` |
+| Who is the host, and the rooms for anybody | `pond/pond.blood`: `host`, `open`, `begin`. `Hunt.welcome_all` in `server/main.blood` |
+| Words that a name can’t have | `pond/names.blood`. The page asks first, and the server decides |
 | State as bytes, and its reader | `pond/wire.blood`: `Pond.write`, `View.read` |
 | Prediction and correction of your hunter | `client/client.blood`: `move_`, `state`, `shown` |
 | The maps: water, things in the way, planks, lilies | `pond/map.blood`: `Map.new` makes one from a number and a look |
@@ -96,18 +98,21 @@ In `pond/pond.blood` unless another file is named. "Tests" are the ones in `pond
 | Size of the net | `NET` | |
 | How frogs flee | `fear` in `Pond.hop`, `far` in `Pond.leap` | |
 | Number of frogs | `wanted` in `Pond.tick`: `6 + 2 * players` | If it goes over 22: `FROGS`, every `[Frog; 22]` and `[Frog {}; 22]`, and `[Seen; 22]` and `[Seen {}; 22]` in `wire.blood`. Up to 128. Tests: 10 and 22 |
-| Play alone, to try things | `p.players() < 2` in `Pond.start` | `game.js`: both `all.length < 2`. Tests: the first one |
+| Play alone, to try things | `p.players() < 2` in `Pond.start` | `game.js`: `disabled = all.length < 2`. Tests: the first one |
+| When matches for anybody start | `SOON`, 10 seconds, and `NEXT`, 12 | `game.js`: `NEXT` |
+| A word in names | `INSIDE`, `WHOLE` or `FINE` in `pond/names.blood`, which say what each one is for | `pond/names_tests.blood` |
+| The feel of the touch stick | `REACH` and `STILL` in `game.js`, in pixels | `tests/rooms.mjs` |
 | Time without playing | `AWAY`, seconds × 30: 5 minutes | `game.js`: "5 minutes". Tests: 8999 and 4001 |
 | Fewer players | `server/main.blood`: add `seats: 4` to `red_sync.Limits` | `game.js`: "It holds 8" |
 | More players | As above, and `SEATS`, and every `[Hunter; 8]` and `[Hunter {}; 8]` in `pond.blood` and `wire.blood` | `game.js`: `SEATS`. `theme.blood`: `seats`. `draw.blood`: the numbers 30 and 44, where the hunters and the lanterns end. More frogs, or they stop growing. `join` puts seats 8 and up on top of the first ones: tried with 12 |
 | Color of a player, of frogs, water, wood | `client/theme.blood`, for each of the four looks | |
 | Texts | `index.html`, and `PROBLEMS` and `say(...)` in `game.js` | `tests/e2e.mjs` looks for some of them |
-| Title | `<title>` and `<h1>` in `index.html`, and `share` in `game.js` | The frog on it is `icon.svg` |
+| Title | `<title>` and `<h1>` in `index.html`, and `share` in `game.js` | The frog on it is `icon.svg`. The picture of shared links is `web/share.png`, 1200 × 630, and its texts are the `og:` lines of `index.html` |
 
 ## What must stay equal
 
 - **Rules and maps:** server and `hunt.wasm` from the same build. The server sends the number of the map, not the map. `Pond.write` and `View.read` change together, byte by byte.
-- **`web/game.js` repeats values of `pond/`:** the phases, the bits of a move, `SEATS`, 30 steps per second and `RELOAD`. It also takes 15 states per second from red-sync (`STATE`) and up to 4096 bytes for each.
+- **`web/game.js` repeats values of `pond/`:** the phases, the bits of a move, `NEXT`, `SEATS`, 30 steps per second and `RELOAD`. It also takes 15 states per second from red-sync (`STATE`) and up to 4096 bytes for each.
 - **Size of the pond, 480 × 270:** `pond.blood`, `map.blood` (30 × 17 cells of 16), `client.blood`, `SIZE` in `draw.blood`, `game.js` and the canvas of `index.html`.
 - **Lengths of arrays** are numbers and not constants: `FROGS` and `SEATS` don't change them.
 - A function that the page calls needs `@export("hunt_…")`. Records that cross to WebAssembly need `@repr(C) @derive(Copy)`.
@@ -115,13 +120,14 @@ In `pond/pond.blood` unless another file is named. "Tests" are the ones in `pond
 ## Test
 
 ```bash
-blood test pond/ client/ --release                     # 30 tests of rules, bytes, prediction and drawing
+blood test pond/ client/ --release                     # 36 tests of rules, names, bytes, prediction and drawing
+NODE_PATH=$(npm root -g) node tests/rooms.mjs          # links, leaving, the host, strangers, names and two thumbs
 NODE_PATH=$(npm root -g) node tests/e2e.mjs            # a 90-second match in four browsers, one of them cheating
 NODE_PATH=$(npm root -g) node tests/deploy.mjs         # a match through nginx, and the limits; as root, the firewall too
 node tests/load.mjs ws://127.0.0.1:9443 40 8           # 40 full rooms, 8 seconds, against a server with --per-address 0
 ```
 
-`e2e.mjs` needs `./build.sh`, red-https built next to this folder (or `RED_HTTPS=folder`), Playwright with Chromium, and ports 8443, 8444, 9443 and 9444 free. `SHOTS=folder` saves pictures: the folder must exist. `load.mjs` needs Node 22.
+`e2e.mjs` needs `./build.sh`, red-https built next to this folder (or `RED_HTTPS=folder`), Playwright with Chromium, and ports 8443, 8444, 9443 and 9444 free. `rooms.mjs` needs only `./build.sh`, Playwright, and ports 9460 and 9461. `SHOTS=folder` saves pictures: the folder must exist. `load.mjs` needs Node 22.
 
 `somebody caught a frog` can fail, because its players move at random: run it again.
 
@@ -151,6 +157,8 @@ node tests/load.mjs ws://127.0.0.1:9443 40 8           # 40 full rooms, 8 second
 ## Limits
 
 - 8 players per room, 256 rooms and 1,000 connections, which are the defaults of red-sync. Names have up to 12 characters, and repeated ones get a number.
+- The names filter is for English and has no list of everything: somebody will find a way around it.
+- Strangers meet only if they are there at the same time. There are no bots.
 - A cut player has 10 seconds to come back to the same seat. Reloading the page loses it.
 - The font of the pond has only Latin letters: other alphabets show `?` over the player. The table of scores shows them well.
 - Nobody has tried it yet on a real phone.

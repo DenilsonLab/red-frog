@@ -8,6 +8,15 @@
 <meta name="theme-color" content="#3a7d8c">
 <!-- The match server, such as /play or wss://example.com/play. Empty means this same host, on port 9443. -->
 <meta name="red-sync" content="">
+<!-- The picture of the links that people share. deploy/install.sh puts the domain: it has to be a whole address. -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="Red Frog Hunt">
+<meta property="og:description" content="Catch red frogs with friends, or with anyone. 90 seconds, a new pond every match, nothing to install.">
+<meta property="og:image" content="share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Hunters with nets and red frogs in a pond, and the name of the game">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 <script type="module" src="game.js"></script>
@@ -23,7 +32,8 @@
       <form id="play" novalidate>
         <label for="name">Your name</label>
         <input id="name" maxlength="12" autocomplete="nickname" spellcheck="false" enterkeyhint="done" required>
-        <button id="create" type="submit" class="main">Create a room</button>
+        <button id="quick" type="submit" class="main">Play with anyone</button>
+        <button id="create" type="submit">Create a room for friends</button>
         <label for="code">Or join with a code</label>
         <div class="pair">
           <input id="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDEF" enterkeyhint="go">
@@ -36,9 +46,10 @@
     <section id="results" class="board" aria-labelledby="winner" tabindex="-1">
       <h2 id="winner"></h2>
       <ol id="ranking"></ol>
+      <p id="next"></p>
       <div class="pair">
         <button id="again" class="main">Play again</button>
-        <button id="exit">Leave</button>
+        <button id="exit" class="leave">Leave</button>
       </div>
     </section>
 
@@ -50,15 +61,17 @@
     <ol id="scores" aria-label="Scores"></ol>
     <div id="lobby">
       <p>Room <strong id="room"></strong></p>
-      <button id="share">Copy link</button>
       <button id="start" class="main">Start</button>
+      <button id="share">Copy link</button>
+      <button class="leave">Leave</button>
       <p id="wait" role="status"></p>
     </div>
+    <button id="quit" class="leave">Leave</button>
   </aside>
 
   <footer id="controls" aria-hidden="true">
     <div id="stick"><i></i></div>
-    <button id="throw" tabindex="-1">Net</button>
+    <div id="throw">Net</div>
   </footer>
   <p id="help">Move with the arrows or WASD. Throw your net with the space bar.</p>
   <a id="more" href="#made">How it was made</a>
@@ -142,7 +155,7 @@ caps: []</code></pre>
   <section>
     <h3>What it weighs</h3>
     <dl class="figures">
-      <dt>203 KB</dt><dd>rules, maps and drawing, before compression</dd>
+      <dt>219 KB</dt><dd>rules, maps and drawing, before compression</dd>
       <dt>0.5 ms</dt><dd>to draw a frame with 8 hunters. A screen gives 16.</dd>
       <dt>3.5 MB</dt><dd>of memory for the match server, with nobody playing</dd>
     </dl>

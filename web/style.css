@@ -113,11 +113,17 @@ form { display: grid; gap: 6px; }
 form .main { margin: 8px 0 10px; font-size: 1.625rem; min-height: 50px; }
 label { line-height: 1.2; }
 #code { text-transform: uppercase; letter-spacing: .12em; }
+/* With a link, the code is already known. */
+.invited .pair, .invited label[for=code] { display: none; }
+#play > button:not(.main) { margin-bottom: 6px; }
 #problem { min-height: 1.3em; line-height: 1.25; text-align: center; color: var(--gold); }
 
 #results:focus-visible { outline: none; }
 #results h2 { font-size: 2.5rem; line-height: 1.1; text-align: center; text-wrap: balance; color: var(--gold); text-shadow: 0 3px 0 var(--ink); margin-bottom: 12px; }
 #results .pair { margin-top: 14px; }
+#next { margin-top: 12px; text-align: center; }
+#next:empty { display: none; }
+#again[hidden] + #exit { grid-column: 1 / -1; }
 
 #notice {
   position: absolute;
@@ -153,12 +159,16 @@ label { line-height: 1.2; }
 #scores canvas, #ranking canvas { width: 30px; height: 25px; }
 #scores span, #ranking span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #scores b, #ranking b { font-size: 1.75rem; line-height: 1; }
+#scores li.host b { font-size: 1.1875rem; opacity: .8; }
 li.you { background: color-mix(in srgb, var(--seat) 34%, var(--ink)); }
 li.first b { color: var(--gold); }
 li.away { opacity: .5; }
 
-#lobby { display: grid; gap: var(--unit); margin-top: 14px; }
+#quit { width: 100%; margin-top: 12px; }
+#lobby { display: grid; grid-template-columns: 1fr 1fr; gap: var(--unit); margin-top: 14px; }
 #room { font-size: 2.25rem; line-height: 1; letter-spacing: .08em; user-select: all; color: var(--gold); }
+#lobby :is(p, .main) { grid-column: 1 / -1; }
+#lobby button { padding-inline: 4px; }
 #lobby p:first-child { display: flex; align-items: baseline; justify-content: space-between; }
 #wait { line-height: 1.25; }
 
@@ -168,8 +178,13 @@ li.away { opacity: .5; }
 #controls { display: none; }
 #stick, #throw { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #stick { position: relative; width: 140px; height: 140px; border-radius: 50%; border: 4px solid var(--rim); background: var(--plank); }
+/* It can be over the pond: what is under it has to be seen. */
+#stick.on { background: rgb(0 0 0 / .14); border-color: rgb(255 255 255 / .5); }
+#stick.on i { opacity: .75; }
 #stick i { position: absolute; inset: 38px; border-radius: 50%; background: var(--leaf); border: 4px solid var(--ink); }
-#throw { width: 112px; height: 112px; border-radius: 50%; font-size: 1.5rem; color: var(--ink); box-shadow: none; border: 5px solid var(--rim); background: conic-gradient(var(--gold) var(--ready, 100%), color-mix(in srgb, var(--gold) 40%, var(--ink)) 0); }
+#throw { display: grid; place-content: center; width: 112px; height: 112px; border-radius: 50%; font-size: 1.5rem; color: var(--ink); box-shadow: none; border: 5px solid var(--rim); background: conic-gradient(var(--gold) var(--ready, 100%), color-mix(in srgb, var(--gold) 40%, var(--ink)) 0); }
+
+#throw.on { scale: .92; }
 
 /* What each moment shows */
 
@@ -178,6 +193,7 @@ body:not([data-screen=menu]) #more,
 body:not([data-screen=menu]) #made,
 body:not([data-screen=results]) #results,
 body:not([data-screen=lobby]) #lobby,
+body:not([data-screen=playing]) #quit,
 body:not([data-screen=lobby], [data-screen=playing]) :is(#sign, #help) { display: none; }
 
 /* How it was made */
@@ -214,20 +230,23 @@ pre { margin: 12px 0 0; padding: 10px 14px; overflow-x: auto; border-left: 4px s
   body:is([data-screen=lobby], [data-screen=playing]) main { box-shadow: 0 4px 0 var(--rim); }
   #sign { width: calc(100vw - 16px); margin: 12px 8px 0; padding: 12px; }
   body[data-screen=playing] #sign { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center; }
-  #clock { font-size: 2.75rem; margin: 0; }
+  body[data-screen=playing] #clock { align-self: end; margin: 0; }
+  body[data-screen=playing] #scores { grid-area: 1 / 2 / 3 / 3; }
+  #quit { align-self: start; margin: 0; }
+  #clock { font-size: 2.75rem; }
   /* While they wait there are no points, so there is room for two columns. */
   body[data-screen=lobby] #scores { grid-template-columns: 1fr 1fr; }
   #scores { gap: 2px; }
   #scores li { height: 24px; grid-template-columns: 24px minmax(0, 1fr) auto; font-size: 1.1875rem; }
   #scores canvas { width: 24px; height: 20px; }
   #scores b { font-size: 1.375rem; }
-  #lobby { grid-template-columns: 1fr 1fr; }
-  #lobby p { grid-column: 1 / -1; }
   /* The board of the winner is larger than the pond, and hangs over it. */
   body[data-screen=results] #stage { grid-template-rows: auto; align-content: center; }
 }
 
 @media (pointer: coarse) {
+  /* Every finger on the screen plays. */
+  body:is([data-screen=lobby], [data-screen=playing]) #stage { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   body:is([data-screen=lobby], [data-screen=playing]) #controls {
     display: flex;
     justify-content: space-between;
@@ -250,13 +269,21 @@ pre { margin: 12px 0 0; padding: 10px 14px; overflow-x: auto; border-left: 4px s
     #lobby { margin-top: 6px; gap: 4px; }
     #lobby p { font-size: 1.0625rem; }
     #room { font-size: 1.625rem; }
-    #lobby button { min-height: 40px; }
-    #stick { width: 116px; height: 116px; }
-    #stick i { inset: 30px; }
+    #lobby button, #quit { min-height: 36px; font-size: 1.0625rem; white-space: nowrap; }
+    #lobby button { padding-inline: 0; }
+    #quit { margin-top: 4px; }
+    #stick { width: 92px; height: 92px; }
+    #stick i { inset: 20px; }
     body:is([data-screen=lobby], [data-screen=playing]) #controls { position: fixed; z-index: 2; inset: auto 0 0; pointer-events: none; }
-    #stick, #throw { pointer-events: auto; opacity: .8; }
-    body[data-screen=lobby] #controls { display: none; }
+    #stick, #throw { opacity: .8; }
+    body[data-screen=lobby] #stick:not(.on) { visibility: hidden; }
   }
+}
+
+@media (pointer: coarse) and (orientation: portrait) and (max-height: 640px) {
+  #stick { width: 104px; height: 104px; }
+  #stick i { inset: 26px; }
+  #throw { width: 92px; height: 92px; }
 }
 
 /* A short screen: the boards get smaller. */

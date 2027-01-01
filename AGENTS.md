@@ -11,7 +11,7 @@ Red Frog Hunt, a multiplayer 2D game in [Blood](https://github.com/anomalyco/blo
 | `server/` | The options, and the link with red-sync |
 | `web/` | The page. `red-sync.js` is a copy of the one in red-sync |
 | `deploy/` | For the internet: `pack.sh` and `install.sh`, systemd, nginx and the firewall |
-| `tests/` | `e2e.mjs`, a match in real browsers; `deploy.mjs`, a match through nginx; `load.mjs`, full rooms |
+| `tests/` | `e2e.mjs`, a match in real browsers; `rooms.mjs`, coming in, leaving and touch; `deploy.mjs`, a match through nginx; `load.mjs`, full rooms |
 | `docs/`, `skills/` | The guides for people, and the skill for agents |
 | `out/` | What `./build.sh` makes. Not in git |
 
@@ -21,6 +21,7 @@ Red Frog Hunt, a multiplayer 2D game in [Blood](https://github.com/anomalyco/blo
 ./build.sh
 blood check pond client server
 blood test pond/ client/ --release
+NODE_PATH=$(npm root -g) node tests/rooms.mjs
 NODE_PATH=$(npm root -g) node tests/e2e.mjs
 ```
 

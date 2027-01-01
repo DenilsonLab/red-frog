@@ -6,14 +6,19 @@ Cómo se juega, cómo arrancarlo en tu ordenador, cómo jugar con amigos y cómo
 
 ## Cómo se juega
 
-1. Escribe tu nombre, de hasta 12 letras, y elige **Create a room** (crear una sala).
-2. Manda a tus amigos las 6 letras de la sala, o el enlace de **Copy link** (copiar enlace). Ellos escriben el código y eligen **Join** (entrar).
-3. Con dos jugadores o más, cualquiera puede elegir **Start** (empezar). Antes puedes pasear y probar la red.
+Escribe tu nombre, de hasta 12 letras. Después:
+
+- **Play with anyone** (jugar con cualquiera) te lleva a una sala con otras personas. Con dos jugadores la partida empieza sola en 10 segundos, y la siguiente, 12 segundos después de cada final. Si no hay nadie, espera, o manda el enlace de **Copy link** (copiar enlace).
+- **Create a room for friends** (crear una sala para amigos) hace una sala que solo encuentra quien tenga su enlace o sus 6 letras. Quien abre el enlace solo tiene que escribir un nombre y elegir **Join room** (entrar en la sala). Tú eres el anfitrión: con dos jugadores o más, solo tú puedes elegir **Start** (empezar). Si te vas, el anfitrión es quien lleve más tiempo dentro.
+
+Antes de una partida puedes pasear y probar la red. **Leave** (salir) te saca en cualquier momento: durante una partida púlsalo dos veces, y pierdes tus puntos.
+
+No se admiten nombres con palabrotas en inglés, tampoco escritas con números, espacios o letras repetidas. Ninguna lista las tiene todas.
 
 | | Ordenador | Móvil |
 |---|---|---|
-| Moverte | Flechas, o W A S D | El círculo de la izquierda |
-| Lanzar la red | Barra espaciadora | El botón **Net** |
+| Moverte | Flechas, o W A S D | Pon un dedo en cualquier punto de la mitad izquierda y deslízalo, en cualquier dirección |
+| Lanzar la red | Barra espaciadora | Toca cualquier punto de la mitad derecha |
 
 La red cae delante de ti, donde está el círculo de puntos, y tarda un segundo en estar lista otra vez. El círculo vuelve a salir cuando lo está.
 
@@ -24,13 +29,13 @@ La red cae delante de ti, donde está el círculo de puntos, y tarda un segundo 
 - Sobre las tablas corres, y entre los juncos vas despacio.
 - Si hay dos remolinos, uno te lleva al otro. Para usarlo otra vez, sal antes de él.
 - La tabla del lado tiene los puntos de esta partida, en orden. Desaparece cuando la partida termina.
-- Una partida dura 90 segundos. Después ves quién ha ganado, y **Play again** (jugar otra vez) empieza otra en la misma sala, en otro estanque. **Leave** es salir.
+- Una partida dura 90 segundos. Después ves quién ha ganado, y el anfitrión puede empezar otra en la misma sala, en otro estanque, con **Play again** (jugar otra vez).
 
 Si se corta tu conexión, tienes 10 segundos para volver, y la página lo intenta sola. No la recargues: te daría un asiento nuevo con 0 puntos. Si pasas 5 minutos sin pulsar nada, pierdes tu asiento.
 
 ## Arráncalo en tu ordenador
 
-Necesitas [Blood](https://github.com/anomalyco/blood/releases/tag/v0.0.29) 0.0.29, Python 3, y acceso con git a [red-sync](https://github.com/DenilsonLab/red-sync), que es privado. Estos pasos se han probado en Linux.
+Necesitas [Blood](https://github.com/anomalyco/blood/releases/tag/v0.0.29) 0.0.29, Python 3 y git. Estos pasos se han probado en Linux.
 
 ```bash
 ./build.sh
@@ -49,7 +54,7 @@ Sirve cualquier otro servidor web que use `http://localhost`. Abrir `index.html`
 
 ## Juega con amigos
 
-Los demás ordenadores solo pueden conectarse con un certificado. Necesitas además [red-https](https://github.com/DenilsonLab/red-https), también privado, en una carpeta al lado de esta, y OpenSSL. Compílalo una vez:
+Los demás ordenadores solo pueden conectarse con un certificado. Necesitas además [red-https](https://github.com/DenilsonLab/red-https) en una carpeta al lado de esta, y OpenSSL. Compílalo una vez:
 
 ```bash
 (cd ../red-https && blood build red_https_cli.main --release -o out/red-https)
@@ -156,7 +161,7 @@ Después de cada cambio, ejecuta `./build.sh`, y arranca otra vez `out/red-frog`
 | Cazadores más rápidos | `pond/pond.blood` | `SPEED: i64 = 40` | `SPEED: i64 = 60` |
 | Ranas verdes en el primer aspecto | `client/theme.blood` | `frog: hex(0xd94e4e)` | `frog: hex(0x7ac83e)` |
 | Mapas con menos cosas en medio | `pond/map.blood` | `let wanted = 6 + dice.roll(4)` | `let wanted = 2 + dice.roll(3)` |
-| Otro texto en un botón | `web/index.html` | `Create a room` | Lo que quieras |
+| Otro texto en un botón | `web/index.html` | `Create a room for friends` | Lo que quieras |
 
 Los colores de los cuatro aspectos, también los de los jugadores y los de la página, están en `client/theme.blood`.
 
@@ -172,6 +177,7 @@ Para lo demás, como la red, el número de ranas o el de jugadores, mira las tab
 | Solo el fondo, sin menú | Ábrelo desde un servidor web y no como archivo. Con red-https, revisa la línea de `--csp` |
 | "There is no room with that code." (no hay ninguna sala con ese código) | Las salas terminan cuando se van todos, o cuando se para el servidor |
 | "That room is full. It holds 8." (la sala está llena) | Crea otra sala |
+| "Choose another name. That one has a word we don’t allow." (elige otro nombre) | Usa otro nombre. Si el tuyo es bueno, añádelo a `FINE` en `pond/names.blood` |
 | "Too many tries, or too many rooms. Wait a minute." (demasiados intentos o salas) | Demasiados códigos equivocados o salas desde tu dirección, que quizá compartes con otros. Espera, o mira `--per-address` en [la skill](../skills/red-frog/SKILL.es.md) |
 | "is the port in use?" (¿está ocupado el puerto?) | El programa ya está en marcha en otra terminal |
 | Un nombre con `?` sobre el jugador | Las letras del estanque son solo latinas. El nombre sale bien en la tabla |

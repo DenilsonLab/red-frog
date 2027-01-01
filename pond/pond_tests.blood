@@ -35,8 +35,87 @@ test "a match needs two hunters, and somebody to start it" {
     p.join(1, "Ben")
     run(mut p, 30, STILL)
     assert p.phase == WAITING
-    p.input(1, [2])
+    p.input(0, [2])
     assert p.phase == PLAYING && p.left == 2700
+}
+
+test "only who opened the room starts a match, or who was there next" {
+    let p = with(3)
+    p.input(1, [2])
+    p.input(2, [2])
+    assert p.phase == WAITING && p.host == 0
+    // The next one is who has been there longest, and not the lowest seat.
+    p.leave(0)
+    assert p.host == 1
+    p.join(0, "New")
+    p.leave(1)
+    assert p.host == 2
+    p.input(0, [2])
+    assert p.phase == WAITING
+    p.input(2, [2])
+    assert p.phase == PLAYING
+    run(mut p, 2700 + 60, STILL)
+    p.input(0, [2])
+    assert p.phase == RESULTS
+    p.input(2, [2])
+    assert p.phase == PLAYING
+    // Empty, and then with somebody again.
+    p.leave(0)
+    p.leave(2)
+    p.join(5, "Last")
+    assert p.host == 5
+}
+
+test "a room for anybody starts by itself, and goes on" {
+    let p = Pond.new(3)
+    p.open = true
+    p.join(0, "Ann")
+    for _ in 0..1000 { p.tick() }
+    p.input(0, [2])
+    assert p.phase == WAITING && p.left == 0
+    p.join(1, "Ben")
+    for _ in 0..100 { p.tick() }
+    assert p.phase == WAITING && p.left > 0
+    // Alone again: the count starts over with the next one.
+    p.leave(1)
+    p.tick()
+    assert p.left == 0
+    p.join(1, "Cleo")
+    p.tick()
+    assert p.left == SOON
+    for _ in 0..SOON { p.tick() }
+    assert p.phase == PLAYING && p.left == MATCH
+    for _ in 0..MATCH { p.tick() }
+    assert p.phase == RESULTS
+    let before = p.map.seed
+    for _ in 0..NEXT { p.tick() }
+    assert p.phase == PLAYING && p.map.seed != before
+    // Who stays alone goes back to waiting, in another pond.
+    for _ in 0..MATCH { p.tick() }
+    p.leave(0)
+    for _ in 0..NEXT { p.tick() }
+    assert p.phase == WAITING && p.left == 0 && p.hunters[1].here
+}
+
+test "a finger goes any way, as fast as keys do" {
+    for head in 0..HEADS {
+        let b = Body.at(200 * UNIT, 130 * UNIT)
+        for _ in 0..20 { let _ = b.step(Map.plain(0), stick(head)) }
+        assert b.head == head
+        let (dx, dy) = (b.x - 200 * UNIT, b.y - 130 * UNIT)
+        let far = dx * dx + dy * dy
+        assert far <= (20 * SPEED) * (20 * SPEED) && far > (19 * SPEED - 20) * (19 * SPEED - 20)
+    }
+    // The eight ways of the keys are some of them, step by step.
+    for (keys, head) in [(RIGHT, 0u64), (RIGHT | DOWN, 8), (DOWN, 16), (DOWN | LEFT, 24), (LEFT, 32), (LEFT | UP, 40), (UP, 48), (UP | RIGHT, 56)] {
+        let (a, b) = (Body.at(200 * UNIT, 130 * UNIT), Body.at(200 * UNIT, 130 * UNIT))
+        for n in 0..40 {
+            let net = if n == 7 { THROW } else { 0 }
+            let _ = a.step(Map.plain(0), keys | net)
+            let _ = b.step(Map.plain(0), stick(head) | net)
+        }
+        assert a == b
+    }
 }
 
 test "a match lasts 90 seconds and ends with the results" {
@@ -115,7 +194,7 @@ test "late moves are not lost" {
 test "nobody leaves the pond" (seed: u64, mut t: std.Tape) {
     let p = with(3)
     for _ in 0..400 {
-        for i in 0..3u64 { press(mut p, i, p.hunters[i].ack + 1, t.pick(32).to_u8()) }
+        for i in 0..3u64 { press(mut p, i, p.hunters[i].ack + 1, t.pick(256).to_u8()) }
         p.tick()
         for h in p.hunters { if h.here { assert h.body.x >= 0 && h.body.x < WIDTH && h.body.y >= 0 && h.body.y < HEIGHT } }
         for f in p.frogs { if f.here { assert f.x >= 0 && f.x < WIDTH && f.y >= 0 && f.y < HEIGHT } }
@@ -151,10 +230,10 @@ test "who leaves disappears, and who is cut stays" {
 test "who presses nothing for five minutes has to go" {
     let p = with(3)
     for n in 0..8999u64 {
-        press(mut p, 0, p.hunters[0].ack + 1, if n == 4000 { LEFT } else { STILL })
-        press(mut p, 1, p.hunters[1].ack + 1, STILL)
+        press(mut p, 0, p.hunters[0].ack + 1, STILL)
+        press(mut p, 1, p.hunters[1].ack + 1, if n == 4000 { LEFT } else { STILL })
         // Starting a match is playing too. The third one sends nothing at all.
-        if n == 4000 { p.input(1, [2]) }
+        if n == 4000 { p.input(0, [2]) }
         p.tick()
     }
     assert !p.away(0) && !p.away(1) && !p.away(2)
@@ -249,7 +328,7 @@ test "the number of the map says nothing of the frogs" {
 test "points only come from frogs, whatever a page sends" (seed: u64, mut t: std.Tape) {
     let p = Pond.new(seed)
     for i in 0..3u64 { p.join(i, "P$i") }
-    p.input(1, [2])
+    p.input(0, [2])
     let caught: u64 = 0
     for n in 0..900u64 {
         // The cheat sends made-up states, points, starts and moves of the past and the future.
@@ -260,7 +339,7 @@ test "points only come from frogs, whatever a page sends" (seed: u64, mut t: std
             p.input(0, b.view_of())
         }
         p.input(0, [2])
-        press(mut p, 1, n.to_u16() + 1, t.pick(32).to_u8())
+        press(mut p, 1, n.to_u16() + 1, t.pick(256).to_u8())
         let before = p
         p.tick()
         for i in 0..FROGS { if before.frogs[i].here && !p.frogs[i].here { caught += if before.frogs[i].gold { 3 } else { 1 } } }

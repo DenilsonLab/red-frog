@@ -22,4 +22,5 @@ stamp jersey.woff2 style.css
 stamp style.css index.html
 stamp game.js index.html
 stamp icon.svg index.html
+stamp share.png index.html
 if [ -n "$1" ]; then sed -i "s|name=\"red-sync\" content=\"\"|name=\"red-sync\" content=\"$1\"|" index.html; fi

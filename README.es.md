@@ -6,7 +6,7 @@ Red Frog Hunt: de 2 a 8 jugadores cazan ranas en el mismo estanque, en el ordena
 
 ![Ocho cazadores con redes entre ranas rojas, nenúfares y puentes, y la tabla de puntos a su lado](docs/match.png)
 
-Cada jugador tiene una red que se recarga en un segundo. Una rana roja vale 1 punto, y una dorada, más rápida, vale 3. A los 90 segundos gana quien tenga más puntos. Cada partida es en un estanque nuevo, hecho a partir de un número: rocas, troncos y arbustos en medio, tablas para correr, juncos que te frenan y remolinos que te llevan al otro lado. Crea una sala, comparte su código y empezad cuando seáis al menos dos. El juego está en inglés.
+Cada jugador tiene una red que se recarga en un segundo. Una rana roja vale 1 punto, y una dorada, más rápida, vale 3. A los 90 segundos gana quien tenga más puntos. Cada partida es en un estanque nuevo, hecho a partir de un número: rocas, troncos y arbustos en medio, tablas para correr, juncos que te frenan y remolinos que te llevan al otro lado. Juega con quien esté, o crea una sala, comparte su enlace y empieza cuando seáis al menos dos. El juego está en inglés.
 
 - [Guía](docs/GUIDE.es.md): cómo se juega, también con amigos, y cómo cambiar el juego.
 - [Cómo se hizo](docs/HOW-IT-WAS-MADE.es.md): los mapas, los puntos que nadie puede falsificar y qué aporta Blood.
@@ -14,7 +14,7 @@ Cada jugador tiene una red que se recarga en un segundo. Una rana roja vale 1 pu
 
 ## Juega
 
-Necesitas Blood 0.0.29, acceso a [red-sync](https://github.com/DenilsonLab/red-sync), y [red-https](https://github.com/DenilsonLab/red-https) al lado de esta carpeta y ya compilado.
+Necesitas Blood 0.0.29, y [red-https](https://github.com/DenilsonLab/red-https) al lado de esta carpeta y ya compilado.
 
 ```bash
 ./build.sh
@@ -54,7 +54,11 @@ blood test pond/ client/ --release
 ```
 
 ```bash
+node tests/rooms.mjs
+```
+
+```bash
 node tests/e2e.mjs
 ```
 
-La segunda juega una partida entera entre cuatro navegadores, con un corte, clientes hostiles y una jugadora que hace trampas. Necesita Playwright y red-https. `tests/deploy.mjs` prueba los archivos de `deploy/`, y `tests/load.mjs` llena salas de jugadores.
+La segunda entra con un enlace, sale, juega con desconocidos y usa dos pulgares. La tercera juega una partida entera entre cuatro navegadores, con un corte, clientes hostiles y una jugadora que hace trampas. Necesitan Playwright y red-https. `tests/deploy.mjs` prueba los archivos de `deploy/`, y `tests/load.mjs` llena salas de jugadores.

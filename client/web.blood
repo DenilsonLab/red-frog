@@ -58,7 +58,7 @@ pub fn web_state(mut c: Client, bytes: [u8]) { c.state(bytes) }
 
 /// Returns the number of the move, to send it.
 @export("hunt_move")
-pub fn web_move(mut c: Client, buttons: u32) -> u32 { c.move_((buttons & 31).to_u8()).to_u32() }
+pub fn web_move(mut c: Client, buttons: u32) -> u32 { c.move_((buttons & 255).to_u8()).to_u32() }
 
 @export("hunt_draw")
 pub fn web_draw(mut c: Client, mut px: [u32], back: [u32], seen: u32, step: u32, ms: u32) { draw(mut c, mut px, back, seen, step, ms) }
@@ -78,10 +78,25 @@ pub fn web_quiet_step(mut p: pond.Pond, mut c: Client) {
     c.state(out.view_of())
 }
 
+/// What to send for a finger that goes this way, in parts of 64 of a turn.
+@export("hunt_stick")
+pub fn web_stick(head: u32) -> u32 { pond.stick(head.to_u64() % pond.HEADS).to_u32() }
+
+/// Whether the match server will take this name.
+@export("hunt_decent")
+pub fn web_decent(name: [u8]) -> bool { pond.decent(std.text.from_utf8_slice(name) ?? "") }
+
+@export("hunt_host")
+pub fn web_host(c: Client) -> u32 { c.new.host.to_u32() }
+
+/// Whether anybody can come in, and matches start by themselves.
+@export("hunt_open")
+pub fn web_open(c: Client) -> bool { c.new.open }
+
 @export("hunt_phase")
 pub fn web_phase(c: Client) -> u32 { c.new.phase.to_u32() }
 
-/// Steps left of the match, or since it ended.
+/// Steps left of the match, or until it starts by itself, or since it ended.
 @export("hunt_left")
 pub fn web_left(c: Client) -> u32 { c.new.left.to_u32() }
 

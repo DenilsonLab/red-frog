@@ -6,7 +6,7 @@ Red Frog Hunt: 2 to 8 players catch frogs in the same pond, on a computer or a p
 
 ![Eight hunters with nets among red frogs, lily pads and bridges, and the table of points at their side](docs/match.png)
 
-Each player has a net that recharges in a second. A red frog is 1 point, and a golden one, faster, is 3. After 90 seconds, whoever has more points wins. Each match is in a new pond, made from a number: rocks, logs and bushes in the way, planks to run on, reeds that slow you down, and whirlpools that take you to the other side. Create a room, share its code, and start when there are at least two.
+Each player has a net that recharges in a second. A red frog is 1 point, and a golden one, faster, is 3. After 90 seconds, whoever has more points wins. Each match is in a new pond, made from a number: rocks, logs and bushes in the way, planks to run on, reeds that slow you down, and whirlpools that take you to the other side. Play with anyone who is there, or create a room, share its link, and start when there are at least two.
 
 - [Guide](docs/GUIDE.md): how to play, with friends too, and how to change the game.
 - [How it was made](docs/HOW-IT-WAS-MADE.md): the maps, the points that nobody can forge, and what Blood brings.
@@ -14,7 +14,7 @@ Each player has a net that recharges in a second. A red frog is 1 point, and a g
 
 ## Play
 
-You need Blood 0.0.29, access to [red-sync](https://github.com/DenilsonLab/red-sync), and [red-https](https://github.com/DenilsonLab/red-https) next to this folder and already built.
+You need Blood 0.0.29, and [red-https](https://github.com/DenilsonLab/red-https) next to this folder and already built.
 
 ```bash
 ./build.sh
@@ -54,7 +54,11 @@ blood test pond/ client/ --release
 ```
 
 ```bash
+node tests/rooms.mjs
+```
+
+```bash
 node tests/e2e.mjs
 ```
 
-The second one plays a whole match between four browsers, with a cut, hostile clients and a player who cheats. It needs Playwright and red-https. `tests/deploy.mjs` tries the files of `deploy/`, and `tests/load.mjs` fills rooms with players.
+The second one comes in by a link, leaves, plays with strangers and uses two thumbs. The third one plays a whole match between four browsers, with a cut, hostile clients and a player who cheats. They need Playwright and red-https. `tests/deploy.mjs` tries the files of `deploy/`, and `tests/load.mjs` fills rooms with players.

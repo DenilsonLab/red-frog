@@ -6,14 +6,19 @@ How to play, how to start it on your computer, how to play with friends, and how
 
 ## How to play
 
-1. Write your name, up to 12 letters, and choose **Create a room**.
-2. Send the 6 letters of the room to your friends, or the link of **Copy link**. They write the code and choose **Join**.
-3. With two players or more, anybody can choose **Start**. Before that you can walk around and try your net.
+Write your name, up to 12 letters. Then:
+
+- **Play with anyone** takes you to a room with other people. With two players the match starts by itself in 10 seconds, and the next one 12 seconds after each end. If you are alone, wait, or send the link of **Copy link**.
+- **Create a room for friends** makes a room that only people with its link or its 6 letters can find. Who opens the link only has to write a name and choose **Join room**. You are the host: with two players or more, only you can choose **Start**. If you leave, the host is who has been there the longest.
+
+Before a match you can walk around and try your net. **Leave** takes you out at any moment: in a match, press it twice, and you lose your points.
+
+Names with bad words in English aren't allowed, also written with numbers, spaces or repeated letters. No list has them all.
 
 | | Computer | Phone |
 |---|---|---|
-| Move | Arrows, or W A S D | The circle on the left |
-| Throw the net | Space bar | The **Net** button |
+| Move | Arrows, or W A S D | Put a finger anywhere on the left half and slide it, in any direction |
+| Throw the net | Space bar | Touch anywhere on the right half |
 
 The net lands in front of you, where the dashed circle is, and takes one second to be ready again. The dashed circle comes back when it is.
 
@@ -24,13 +29,13 @@ The net lands in front of you, where the dashed circle is, and takes one second 
 - You run on planks, and go slowly among reeds.
 - If there are two whirlpools, one takes you to the other. To use it again, walk out first.
 - The table at the side has the points of this match, in order. It goes away when the match ends.
-- A match is 90 seconds. Then you see who won, and **Play again** starts another one in the same room, in another pond.
+- A match is 90 seconds. Then you see who won, and the host can start another one in the same room, in another pond, with **Play again**.
 
 If your connection is cut, you have 10 seconds to come back, and the page tries by itself. Don't reload it: that gives you a new seat with 0 points. If you press nothing for 5 minutes, you lose your seat.
 
 ## Start it on your computer
 
-You need [Blood](https://github.com/anomalyco/blood/releases/tag/v0.0.29) 0.0.29, Python 3, and access with git to [red-sync](https://github.com/DenilsonLab/red-sync), which is private. These steps were tried on Linux.
+You need [Blood](https://github.com/anomalyco/blood/releases/tag/v0.0.29) 0.0.29, Python 3 and git. These steps were tried on Linux.
 
 ```bash
 ./build.sh
@@ -49,7 +54,7 @@ Any other web server works if it uses `http://localhost`. Opening `index.html` a
 
 ## Play with friends
 
-Other computers can only connect with a certificate. You also need [red-https](https://github.com/DenilsonLab/red-https), private too, in a folder next to this one, and OpenSSL. Build it once:
+Other computers can only connect with a certificate. You also need [red-https](https://github.com/DenilsonLab/red-https) in a folder next to this one, and OpenSSL. Build it once:
 
 ```bash
 (cd ../red-https && blood build red_https_cli.main --release -o out/red-https)
@@ -156,7 +161,7 @@ After each change, run `./build.sh`, and start `out/red-frog` and the page again
 | Faster hunters | `pond/pond.blood` | `SPEED: i64 = 40` | `SPEED: i64 = 60` |
 | Green frogs in the first look | `client/theme.blood` | `frog: hex(0xd94e4e)` | `frog: hex(0x7ac83e)` |
 | Maps with fewer things in the way | `pond/map.blood` | `let wanted = 6 + dice.roll(4)` | `let wanted = 2 + dice.roll(3)` |
-| Another text on a button | `web/index.html` | `Create a room` | What you want |
+| Another text on a button | `web/index.html` | `Create a room for friends` | What you want |
 
 The colors of the four looks, also the ones of the players and of the page, are in `client/theme.blood`.
 
@@ -172,6 +177,7 @@ For the rest, such as the net, the number of frogs or the number of players, loo
 | Only the background, without a menu | Open it from a web server and not as a file. With red-https, check the line of `--csp` |
 | "There is no room with that code." | Rooms end when everybody leaves, or when the server stops |
 | "That room is full. It holds 8." | Create another room |
+| "Choose another name. That one has a word we don’t allow." | Use another name. If yours is a good one, add it to `FINE` in `pond/names.blood` |
 | "Too many tries, or too many rooms. Wait a minute." | Too many wrong codes or rooms from your address, which you may share with others. Wait, or see `--per-address` in [the skill](../skills/red-frog/SKILL.md) |
 | "is the port in use?" | The program is already running in another terminal |
 | A name with `?` over the player | The letters of the pond are only Latin ones. The name is right in the table |

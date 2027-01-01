@@ -63,7 +63,7 @@ This game could be written in any of them, and Rust comes closest. What Blood do
 
 | | |
 |---|---|
-| Rules, maps and drawing for the browser | 203 KB, 69 compressed |
+| Rules, maps and drawing for the browser | 219 KB, 73 compressed |
 | To draw a frame with 8 hunters | 0.5 ms. A screen of 60 Hz gives 16 |
 | To make a map and paint it | 12 ms, once for each match |
 | The match server, with nobody playing | 3.5 MB of memory |
