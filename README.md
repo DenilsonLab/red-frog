@@ -6,7 +6,7 @@ Red Frog Hunt: 2 to 8 players catch frogs in the same pond, on a computer or a p
 
 ![Eight hunters with nets among red frogs, lily pads and bridges, and the table of points at their side](docs/match.png)
 
-Each player has a net that recharges in a second. A red frog is 1 point, and a golden one, faster, is 3. After 90 seconds, whoever has more points wins. Each match is in a new pond, made from a number: rocks, logs and bushes in the way, planks to run on, reeds that slow you down, and whirlpools that take you to the other side. Play with anyone who is there, or create a room, share its link, and start when there are at least two.
+Each player has a net that recharges in a second, and a dash that recharges in four. A red frog is 1 point, and a golden one, faster, is 3. After 90 seconds, whoever has more points wins. Each match is in a new pond, made from a number: rocks, logs and bushes in the way, planks to run on, reeds that slow you down, and whirlpools that take you to the other side. Play with anyone who is there, or create a room, share its link, and start when there are at least two.
 
 - [Guide](docs/GUIDE.md): how to play, with friends too, and how to change the game.
 - [How it was made](docs/HOW-IT-WAS-MADE.md): the maps, the points that nobody can forge, and what Blood brings.
@@ -26,7 +26,7 @@ In another terminal:
 
 ```bash
 ../red-https/out/red-https --root out/web --cert out/cert/cert.pem --key out/cert/key.pem \
-  --csp "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' wss://localhost:9443"
+  --csp "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' wss://localhost:9443; require-trusted-types-for 'script'; trusted-types 'none'"
 ```
 
 Trust `out/cert/ca.pem` in your system first: browsers don't let a page skip the warning for the match server. Then open <https://localhost:8443>.

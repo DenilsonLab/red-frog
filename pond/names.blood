@@ -11,7 +11,9 @@ priv const INSIDE: [str; 32] = [
 ]
 
 /// Refused only as a whole word, or its plural: they are inside of other names.
-priv const WHOLE: [str; 45] = [
+priv const WHOLE: [str; 46] = [
+    // Nobody passes for one of the server.
+    "bot",
     "ass", "arse", "dumbass", "jackass", "fatass", "badass", "cock", "dick", "cum", "cumshot", "tit", "titty", "titties", "boob", "anal", "anus",
     "rape", "raper", "rapist", "raped", "sex", "fag", "nazi", "kike", "chink", "spic", "coon", "gook", "paki", "beaner", "retard", "twat",
     "wank", "wanker", "prick", "porn", "porno", "pornhub", "milf", "pedo", "paedo", "kkk", "piss", "semen", "nude",

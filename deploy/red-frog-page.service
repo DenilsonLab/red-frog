@@ -7,7 +7,7 @@ StartLimitIntervalSec=0
 [Service]
 LoadCredential=cert.pem:/etc/red-frog/cert.pem
 LoadCredential=key.pem:/etc/red-frog/key.pem
-ExecStart=/red-https --root /web --port 18443 --cert ${CREDENTIALS_DIRECTORY}/cert.pem --key ${CREDENTIALS_DIRECTORY}/key.pem --csp "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' wss://frogs.example; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+ExecStart=/red-https --root /web --port 18443 --cert ${CREDENTIALS_DIRECTORY}/cert.pem --key ${CREDENTIALS_DIRECTORY}/key.pem --csp "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' wss://frogs.example; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types 'none'"
 MemoryMax=128M
 LimitNOFILE=4096
 Slice=frogs.slice

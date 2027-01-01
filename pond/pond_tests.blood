@@ -58,9 +58,40 @@ test "a mouse aims one way while the keys walk another" {
     }
     let _ = a.step(Map.plain(0), LEFT | THROW, 16)
     assert a.nx == a.x && a.ny == a.y + REACH
-    // What isn't a heading is no aim.
-    let _ = b.step(Map.plain(0), LEFT, 64)
+    // Without a mouse, the heading says nothing.
+    let _ = b.step(Map.plain(0), LEFT, AHEAD | 16)
     assert b.head == 32
+}
+
+test "a dash is three times as fast, and the next one waits 4 seconds" {
+    let (a, b) = (Body.at(100 * UNIT, 130 * UNIT), Body.at(100 * UNIT, 130 * UNIT))
+    // Pressed all the time, it is still one each 4 seconds.
+    for _ in 0..BREATH {
+        let _ = a.step(Map.plain(0), RIGHT, AHEAD | DASH)
+        let _ = b.step(Map.plain(0), RIGHT, AHEAD)
+    }
+    assert a.x - b.x == DASH_STEPS.to_i64() * 2 * SPEED
+    assert !a.dashes()
+    let _ = a.step(Map.plain(0), RIGHT, AHEAD | DASH)
+    assert a.dashes()
+    // Who stands goes to the mouse, and the net stays there.
+    let c = Body.at(100 * UNIT, 130 * UNIT)
+    for _ in 0..DASH_STEPS { let _ = c.step(Map.plain(0), 0, 16 | DASH) }
+    assert c.x == 100 * UNIT && c.y == 130 * UNIT + DASH_STEPS.to_i64() * 3 * SPEED && c.head == 16
+    let _ = c.step(Map.plain(0), 0, 16)
+    assert c.y == 130 * UNIT + DASH_STEPS.to_i64() * 3 * SPEED
+}
+
+test "no dash goes through anything, whoever presses" {
+    for seed in 0..40u64 {
+        let m = Map.new(seed * 77 + 5, seed % LOOKS)
+        let b = Body.start(seed % SEATS)
+        for n in 0..1500u64 {
+            b.rush = if n % 9 == 0 { 0 } else { b.rush }
+            let _ = b.step(m, stick(speck((n / 12).to_i64(), seed.to_i64()).to_u64() % 64), AHEAD | DASH)
+            assert m.fits(b.x, b.y)
+        }
+    }
 }
 
 test "nets wait their second, however many moves a page sends" {
@@ -232,7 +263,7 @@ test "bots can be beaten, catch something in any pond, and never throw faster" {
         bad += p.hunters[6].score
         assert p.hunters[7].score + p.hunters[6].score >= 3
     }
-    // Per match: 13 and 5. One that aims as soon as it can gets 25.
+    // Per match: 13 and 3. One that aims as soon as it can gets 25.
     assert good > 24 * 8 && good < 24 * 20
     assert bad > 24 * 2 && bad < 24 * 9
 }

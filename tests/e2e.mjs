@@ -16,7 +16,7 @@ const tmp = fs.mkdtempSync("/tmp/frog-");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 execFileSync(`${https}/scripts/dev-cert.sh`, [tmp]);
 const keys = ["--cert", `${tmp}/cert.pem`, "--key", `${tmp}/key.pem`];
-const csp = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' wss://localhost:9443 wss://localhost:9444; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+const csp = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' wss://localhost:9443 wss://localhost:9444; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types 'none'";
 // The page of the player who will be cut connects through the proxy below.
 fs.cpSync(`${here}out/web`, `${tmp}/web`, { recursive: true });
 fs.writeFileSync(`${tmp}/web/index.html`, fs.readFileSync(`${tmp}/web/index.html`, "utf8").replace('name="red-sync" content=""', 'name="red-sync" content="wss://localhost:9444"'));
@@ -182,6 +182,16 @@ try {
   console.log("pass nobody can forge points");
   for (const p of [ann, zoe, lou]) assert.ok((await scores(p)).length === 0 && await p.isHidden("#sign"), "the table goes away with the match");
   console.log(`pass the three see the same result after ${took.toFixed(0)} s: ${ends[0].join(", ")}; ${await ann.textContent("#winner")}`);
+  // Who won dances over the table, in every page.
+  const top = Math.max(...ends[0].map((x) => Number(x.match(/\d+$/)[0]))), won = ends[0].filter((x) => x.match(/\d+$/)[0] === `${top}`).length;
+  for (const p of [ann, zoe, lou]) {
+    assert.equal(await p.$$eval("#dancers canvas", (l) => l.length), Math.min(won, 3));
+    const look = () => p.$eval("#dancers canvas", (c) => c.toDataURL());
+    const one = await look();
+    await p.waitForFunction((one) => document.querySelector("#dancers canvas").toDataURL() !== one, one, { timeout: 3000 });
+    const [dancer, title] = await p.evaluate(() => ["dancers", "results"].map((id) => document.getElementById(id).getBoundingClientRect().top));
+    assert.ok(dancer >= 0 && dancer < title, `the dancer is over the board and on the screen: ${dancer}, ${title}`);
+  }
   if (shots) { await ann.screenshot({ path: `${shots}/results.png` }); await zoe.screenshot({ path: `${shots}/results-phone.png` }); }
 
   await sleep(2100);

@@ -28,7 +28,7 @@ Un mal mapa estropearía una partida, así que una prueba busca trampas: un siti
 
 ## Nadie espera solo
 
-En una sala para cualquiera, dos bots juegan con quien llega solo. Viven en las reglas del servidor, en `pond/bots.blood`, y caminan y lanzan con los mismos pasos y el mismo segundo de recarga que las personas. Solo miran el estanque una o dos veces por segundo, y fallan un poco. Los primeros sacaban 54 puntos por partida; ahora uno saca 13 y el otro 5, para que las personas puedan ganar.
+En una sala para cualquiera, dos bots juegan con quien llega solo. Viven en las reglas del servidor, en `pond/bots.blood`, y caminan y lanzan con los mismos pasos y el mismo segundo de recarga que las personas. Solo miran el estanque una o dos veces por segundo, y fallan un poco. Los primeros sacaban 54 puntos por partida; ahora uno saca 13 y el otro 3, para que las personas puedan ganar.
 
 ## Sonidos sin archivos
 
@@ -42,6 +42,8 @@ La música son cuatro compases que dan vueltas, con gotas que cambian cada vez. 
 - El número del mapa no dice nada de dónde saldrá la próxima rana: salen de dos mitades distintas de la semilla.
 - Lo que ves llega un momento tarde, porque cruza internet, y las ranas corren. Por eso el servidor recuerda los últimos pasos, y una red atrapa lo que su cazador vio debajo. Mira como mucho 400 milisegundos atrás: una página que mienta sobre el momento puede elegir entre esos, pero no inventarse una rana.
 - Una red tarda un segundo en estar lista, y lo cuenta el servidor. Le enviamos el doble de movimientos, y movimientos a ráfagas, durante 20 segundos: ningún asiento lanzó más de 20 redes.
+- Un impulso espera 4 segundos, que también cuenta el servidor. Son tres pasos en uno, cada uno con su comprobación, así que nadie atraviesa una roca.
+- Un nombre, un código o un enlace con HTML dentro se muestra como texto. La página nunca crea HTML a partir de texto, y una política le dice al navegador que lo rechace si alguna vez lo intentara. `tests/rooms.mjs` entra con siete nombres como `<img src=x>`, y se ven tal cual, sin crear nada en la página.
 - En `tests/e2e.mjs`, una jugadora llamada Eve envía estados y puntos inventados por su conexión real durante toda una partida. Termina con 0.
 - La tabla solo está durante la partida, y no se guarda nada.
 

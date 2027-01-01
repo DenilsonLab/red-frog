@@ -217,6 +217,43 @@ pub fn portrait(mut px: [u32], level: u64, slot: u64) {
     for y in 0..20u64 { for x in 0..24u64 { px[y * 24 + x] = all[y * 480 + x] } }
 }
 
+/// A short arm, from a shoulder to a hand.
+priv fn limb(mut px: [u32], x: i64, y: i64, hx: i64, hy: i64, inks: Inks) {
+    for dx in -1..=2i64 { for dy in -1..=2i64 { redraw.line(mut px, SIZE, x + dx, y + dy, hx + dx, hy + dy, inks.o) } }
+    for dx in 0..=1i64 { for dy in 0..=1i64 { redraw.line(mut px, SIZE, x + dx, y + dy, hx + dx, hy + dy, inks.a) } }
+    redraw.rect(mut px, SIZE, hx - 1, hy - 1, 4, 4, inks.o)
+    redraw.rect(mut px, SIZE, hx, hy, 2, 2, inks.b)
+}
+
+/// The winner with the crown, dancing in 16 steps: from side to side, and a turn. 36 by 44.
+pub fn dance(mut px: [u32], level: u64, slot: u64, beat: u64) {
+    if px.len != 36 * 44 { return }
+    let t = theme(level)
+    let all: Vec<u32> = Vec.filled((WIDTH * HEIGHT).to_u64(), 0)
+    let hairs: [u32; 4] = [hex(0x5a3a26), hex(0x54404e), hex(0x7a3b22), hex(0xa8703a)]
+    let inks = Inks { o: t.ink, a: t.seats[slot % 8], b: hex(0xf3bd92), c: hairs[(slot * 5 + slot / 4) % 4], d: hex(0xe8c069) }
+    let k = beat % 16
+    let sways: [i64; 8] = [0, 2, 3, 2, 0, -2, -3, -2]
+    let spins = k >= 12
+    let (view, flip) = match if spins { k - 12 } else { 9 } { 0 => (1u64, false), 1 => (2u64, false), 2 => (1u64, true), _ => (0u64, false) }
+    let up: i64 = if spins { 3 } else if k % 2 == 1 { 2 } else { 0 }
+    let x = 18 + (if spins { 0 } else { sways[k % 8] })
+    let top = 21 - up
+    let legs: [str] = if k % 4 == 1 { LEGS_LEFT } else if k % 4 == 3 { LEGS_RIGHT } else { LEGS }
+    stamp(mut all, x - 9, top + 18, legs, inks, false)
+    // One hand up and then the other, and both in the turn.
+    let (left, right) = (spins || k % 4 < 2, spins || k % 4 >= 2)
+    limb(mut all, x - 6, top + 14, x - 12, top + (if left { 7 } else { 17 }), inks)
+    limb(mut all, x + 4, top + 14, x + 10, top + (if right { 7 } else { 17 }), inks)
+    stamp(mut all, x - 9, top + 12, BODY, inks, flip)
+    stamp(mut all, x - 9, top, match view { 0 => HEAD_FRONT, 1 => HEAD_SIDE, _ => HEAD_BACK }, inks, flip)
+    hat(mut all, slot, view, x - 9, top, inks, flip, (k % 3).to_i64() - 1)
+    // On top of what they wear.
+    let tall: [i64; 4] = [5, 6, 5, 8]
+    stamp(mut all, x - 4, top - tall[slot % 4], CROWN, Inks { o: t.ink, a: t.seats[slot % 8], d: t.gold }, false)
+    for y in 0..44u64 { for x in 0..36u64 { px[y * 36 + x] = all[y * 480 + x] } }
+}
+
 /// What to draw for À to ß: `.` keeps the letter, because the font has it.
 const LATIN: str = "A.AAAAACE.EEI.IID.O.OOOXOU.U.Y.S"
 
@@ -437,8 +474,20 @@ pub fn draw(mut c_: Client, mut px: [u32], back: [u32], seen: u32, step: u32, ms
         } else { mix(0, body.swing.to_i64() * 256, seen) }
         let walks = if mine { c_.last.x != c_.body.x || c_.last.y != c_.body.y } else { c_.walks[i] }
         let wins = c_.new.phase == pond.RESULTS && best > 0 && h.score == best
-        // Who wins jumps of joy.
-        let hop = if wins { (pond.wave((clock * 2 % 1024).to_i64()).abs() * 7 / 256) } else { 0 }
+        // Who wins jumps of joy, and a dash is a low jump, with the air behind.
+        let ran = if body.dashes() { (pond.BREATH - body.rush).to_i64() + 1 } else { 0 }
+        if ran > 0 {
+            let back = if mine { c_.last } else { a.body }
+            let (vx, vy) = (body.x - back.x, body.y - back.y)
+            let long = std.num.max(vx.abs() + vy.abs(), 1)
+            shade(mut px, t, x, y + 1, 8, 3)
+            for side in -1..=1i64 {
+                let (sx, sy) = (x - side * 6 * vy / long, y - 10 + side * 6 * vx / long)
+                redraw.line(mut px, SIZE, sx - 11 * vx / long, sy - 11 * vy / long, sx - (26 - 5 * side.abs()) * vx / long, sy - (26 - 5 * side.abs()) * vy / long, WHITE)
+            }
+            ripple(mut px, x - 14 * vx / long, y - 14 * vy / long, 3 + ran, 2 + ran / 2, t.foam, (230 - ran * 20).to_u32())
+        }
+        let hop = if ran > 0 { ran * (9 - ran) * 2 / 5 } else if wins { (pond.wave((clock * 2 % 1024).to_i64()).abs() * 7 / 256) } else { 0 }
         hunter(mut px, t, c_.map, h, body, Pose { slot: i, x, y: y - hop, swing, walks, you: mine, crown: c_.new.phase != pond.WAITING && best > 0 && h.score == best, full: c_.full[i] > 0, gold: c_.gold[i], clock })
         c_.full[i] -= std.num.min(c_.full[i], past)
         if wins && (clock / 700 + i.to_u32()) % 3 == 0 && clock % 700 < past { c_.burst(CONFETTI, i, x * pond.UNIT, y * pond.UNIT) }
@@ -450,6 +499,12 @@ pub fn draw(mut c_: Client, mut px: [u32], back: [u32], seen: u32, step: u32, ms
         let (x, y) = spots[i + 22]
         let high: i64 = if c_.new.phase != pond.WAITING && best > 0 && h.score == best { 41 } else { 32 }
         if i == you {
+            // What is left of the breath, under the feet.
+            let rest = c_.body.rush.to_i64()
+            if rest > 0 {
+                redraw.rect(mut px, SIZE, x - 10, y + 6, 20, 4, t.ink)
+                redraw.rect(mut px, SIZE, x - 9, y + 7, 18 * (pond.BREATH.to_i64() - rest) / pond.BREATH.to_i64(), 2, t.gold)
+            }
             let hop = (clock / 260 % 2).to_i64()
             for k in 0..5i64 { redraw.rect(mut px, SIZE, x - 5 + k, y - high - 1 + k - hop, 11 - 2 * k, 2, t.ink) }
             for k in 0..3i64 { redraw.rect(mut px, SIZE, x - 3 + k, y - high + k - hop, 7 - 2 * k, 1, lighter(t.seats[i], 40)) }

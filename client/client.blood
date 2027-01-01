@@ -23,6 +23,8 @@ pub const LOST: u32 = 16
 pub const PLOP: u32 = 32
 pub const SPUN: u32 = 64
 pub const READY: u32 = 128
+pub const DASHED: u32 = 256
+pub const RESTED: u32 = 512
 
 /// Something that is seen for a moment: points that go up, a splash, or paper that falls.
 @repr(C) @derive(Copy)
@@ -71,7 +73,7 @@ pub struct Client {
 pub fn Client.new() -> Client {
     let body = pond.Body.at(0, 0)
     Client {
-        ready: false, map: pond.Map.plain(0), old: pond.View {}, new: pond.View {}, body, last: body, seq: 0, moves: [0; 64], aims: [255; 64],
+        ready: false, map: pond.Map.plain(0), old: pond.View {}, new: pond.View {}, body, last: body, seq: 0, moves: [0; 64], aims: [128; 64],
         off_x: 0, off_y: 0, pops: [Pop {}; 32], pop: 0, clock: 0,
         opened: 0, turned: 10_000, full: [0; 8], gold: [false; 8], down: [10_000; 22], walks: [false; 8], news: 0,
     }
@@ -148,6 +150,8 @@ pub fn Client.move_(mut c: Client, buttons: u8, aimed: u8) -> u16 {
     if c.body.step(c.map, buttons, aimed) { c.news |= LANDED }
     if c.last.cool == 0 && c.body.cool > 0 || c.last.cool == 1 && c.body.cool == pond.RELOAD { c.news |= THREW }
     if c.last.cool == 1 && c.body.cool == 0 { c.news |= READY }
+    if c.body.rush == pond.BREATH { c.news |= DASHED }
+    if c.last.rush == 1 && c.body.rush == 0 { c.news |= RESTED }
     if !near(c.last, c.body) { c.news |= SPUN }
     c.off_x = c.off_x * 7 / 8
     c.off_y = c.off_y * 7 / 8
