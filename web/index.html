@@ -27,7 +27,7 @@
     <canvas id="pond" width="480" height="270" tabindex="-1" aria-label="The pond, seen from above"></canvas>
 
     <section id="menu" class="board" aria-label="Play">
-      <img src="icon.svg" alt="" width="96" height="96">
+      <img id="frog" src="icon.svg" alt="" width="96" height="96">
       <h1>Red Frog Hunt</h1>
       <form id="play" novalidate>
         <label for="name">Your name</label>
@@ -53,7 +53,11 @@
       </div>
     </section>
 
+    <p id="warm">Warm-up: points start with the match</p>
     <p id="notice" role="status"></p>
+    <button id="sound" type="button" aria-label="Mute" aria-pressed="false" title="Mute (M)">
+      <svg viewBox="0 0 16 16" width="24" height="24" aria-hidden="true" fill="currentColor" shape-rendering="crispEdges"><path d="M1 6h3v4H1zM4 5h2v6H4zM6 3h2v10H6z"/><path class="waves" d="M10 6h1v4h-1zM12 4h1v8h-1zM14 2h1v12h-1z"/><path class="cross" d="M10 5h2v2h-2zM12 7h2v2h-2zM14 9h2v2h-2zM14 5h2v2h-2zM10 9h2v2h-2z"/></svg>
+    </button>
   </main>
 
   <aside id="sign" class="board" aria-label="Players">
@@ -73,7 +77,7 @@
     <div id="stick"><i></i></div>
     <div id="throw">Net</div>
   </footer>
-  <p id="help">Move with the arrows or WASD. Throw your net with the space bar.</p>
+  <p id="help">Move with the arrows or WASD. Throw your net with the space bar, or aim and click with the mouse. M turns the sound off.</p>
   <a id="more" href="#made">How it was made</a>
 </div>
 
@@ -93,7 +97,7 @@
 
   <section>
     <h3>Nobody can write their own score</h3>
-    <p>Your browser sends which buttons you press and which moment of the pond you are seeing, and nothing else. The server moves the hunters, decides which frogs are caught and counts the points. There is no message that says “I have 10 points”, so there is nothing to forge. The table lives only while the match does, and is not stored anywhere.</p>
+    <p>Your browser sends which buttons you press, which way you aim and which moment of the pond you are seeing, and nothing else. The server moves the hunters, decides which frogs are caught and counts the points. There is no message that says “I have 10 points”, so there is nothing to forge. The table lives only while the match does, and is not stored anywhere.</p>
     <p>One thing remains open, as in any game: a program that presses the buttons well for somebody. It would still have to play by the rules.</p>
   </section>
 
@@ -112,7 +116,7 @@
       <div>
         <h4>One code, on both sides</h4>
         <p>The rules are compiled for the server and, as WebAssembly, for your browser. Your hunter moves at once, without waiting for the server, and both always agree.</p>
-        <pre><code>b.step(map, buttons)</code></pre>
+        <pre><code>b.step(map, buttons, aim)</code></pre>
       </div>
       <div>
         <h4>Packages without permissions</h4>
@@ -155,7 +159,7 @@ caps: []</code></pre>
   <section>
     <h3>What it weighs</h3>
     <dl class="figures">
-      <dt>222 KB</dt><dd>rules, maps and drawing, before compression</dd>
+      <dt>225 KB</dt><dd>rules, maps and drawing, before compression</dd>
       <dt>0.5 ms</dt><dd>to draw a frame with 8 hunters. A screen gives 16.</dd>
       <dt>3.5 MB</dt><dd>of memory for the match server, with nobody playing</dd>
     </dl>

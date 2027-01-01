@@ -67,6 +67,7 @@ button {
 button.main { --face: color-mix(in srgb, var(--frog) 80%, #7a1420); color: #fff; }
 button:hover { filter: brightness(1.08); }
 button:active { translate: 0 2px; }
+button:disabled:active { translate: none; }
 button:disabled { filter: grayscale(.6); opacity: .6; cursor: default; }
 :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 
@@ -125,6 +126,8 @@ label { line-height: 1.2; }
 #next:empty { display: none; }
 #again[hidden] + #exit { grid-column: 1 / -1; }
 
+body:is([data-screen=lobby], [data-screen=playing]) main { cursor: crosshair; }
+
 #notice {
   position: absolute;
   inset: auto auto calc(2 * var(--unit)) 50%;
@@ -137,6 +140,14 @@ label { line-height: 1.2; }
   text-align: center;
 }
 #notice:empty { display: none; }
+
+#warm { display: none; position: absolute; inset: 8px auto auto 50%; translate: -50% 0; padding: 2px 12px 4px; border-radius: 4px; color: #fff; background: rgb(0 0 0 / .5); font-size: 1.1875rem; white-space: nowrap; pointer-events: none; }
+body[data-screen=lobby] #warm { display: block; }
+
+/* The place to touch is larger than what is seen. */
+#sound { position: absolute; z-index: 3; top: 0; right: 0; width: 48px; height: 48px; padding: 8px; border: 0; color: #fff; background: rgb(0 0 0 / .5) content-box; box-shadow: none; display: grid; place-content: center; }
+#sound[aria-pressed=true] .waves, #sound[aria-pressed=false] .cross { display: none; }
+body[data-screen=results] #sound { position: fixed; }
 
 /* The sign: only there while a room waits or plays */
 
@@ -228,6 +239,7 @@ pre { margin: 12px 0 0; padding: 10px 14px; overflow-x: auto; border-left: 4px s
 @media (max-width: 760px) and (orientation: portrait) {
   body:not([data-screen=menu], [data-screen=loading]) #stage { --pond: 100vw; grid-template-columns: 100vw; grid-template-rows: auto auto 1fr; place-content: start; height: 100dvh; min-height: 0; gap: 0; }
   body:is([data-screen=lobby], [data-screen=playing]) main { box-shadow: 0 4px 0 var(--rim); }
+  #warm { left: 8px; translate: none; font-size: 1.0625rem; }
   #sign { width: calc(100vw - 16px); margin: 12px 8px 0; padding: 12px; }
   body[data-screen=playing] #sign { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center; }
   body[data-screen=playing] #clock { align-self: end; margin: 0; }
@@ -303,6 +315,16 @@ pre { margin: 12px 0 0; padding: 10px 14px; overflow-x: auto; border-left: 4px s
   @keyframes drop { from { transform: translateY(-60px) rotate(-4deg); opacity: 0; } }
   #menu img { animation: breathe 2.4s steps(6) infinite; }
   @keyframes breathe { 50% { transform: scale(1.05, .94); } }
+  button { transition: filter .12s, transform .12s cubic-bezier(.2, 1.6, .4, 1); }
+  button:not(:disabled):active { transform: scale(.97); }
+  #start:enabled { animation: call 1.4s ease-in-out infinite; }
+  @keyframes call { 50% { filter: brightness(1.16); } }
+  /* Who comes in, and what went wrong, are seen to arrive. */
+  #scores li, #ranking li { animation: arrive .3s cubic-bezier(.2, 1.4, .4, 1) backwards; }
+  #ranking li:nth-child(2) { animation-delay: .1s; }
+  #ranking li:nth-child(3) { animation-delay: .2s; }
+  #ranking li:nth-child(n + 4) { animation-delay: .3s; }
+  @keyframes arrive { from { transform: translateX(-16px); opacity: 0; } }
   #clock.soon { animation: beat 1s steps(4) infinite; }
   @keyframes beat { 0% { transform: scale(1.14); } 40% { transform: none; } }
 }

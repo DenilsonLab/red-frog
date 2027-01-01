@@ -79,7 +79,7 @@ test "nobody gets into a rock, from any side" (seed: u64, mut t: std.Tape) {
     let buttons: u8 = 0
     for n in 0..900u64 {
         if n % 8 == 0 { buttons = t.pick(16).to_u8() }
-        let _ = b.step(m, buttons)
+        let _ = b.step(m, buttons, AHEAD)
         assert m.fits(b.x, b.y) && b.x >= SIDE && b.x <= WIDTH - SIDE && b.y >= TOP && b.y <= BOTTOM
     }
 }
@@ -89,7 +89,7 @@ test "planks are faster and reeds slower" {
     for (kind, pace) in [(OPEN, SPEED), (WOOD, RUN), (REEDS, WADE)] {
         for i in 0..510u64 { m.cells[i] = kind }
         let b = Body.at(100 * UNIT, 100 * UNIT)
-        let _ = b.step(m, RIGHT)
+        let _ = b.step(m, RIGHT, AHEAD)
         assert b.x == 100 * UNIT + pace
     }
 }
@@ -98,10 +98,10 @@ test "a rock stops who walks into it, and its corner lets them around" {
     let m = Map.plain(0)
     m.put(Thing { kind: ROCK, x: 10, y: 8, w: 2, h: 2 })
     let b = Body.at(140 * UNIT, 144 * UNIT)
-    for _ in 0..60 { let _ = b.step(m, RIGHT) }
+    for _ in 0..60 { let _ = b.step(m, RIGHT, AHEAD) }
     assert b.x < 160 * UNIT && b.y == 144 * UNIT
     b = Body.at(140 * UNIT, 127 * UNIT)
-    for _ in 0..60 { let _ = b.step(m, RIGHT) }
+    for _ in 0..60 { let _ = b.step(m, RIGHT, AHEAD) }
     assert b.x > 200 * UNIT && b.y < 128 * UNIT
 }
 
@@ -109,12 +109,12 @@ test "a whirlpool takes to the other one, once" {
     let m = Map.plain(0)
     m.whirls = [Spot { x: 100, y: 100 }, Spot { x: 300, y: 200 }]
     let b = Body.at(80 * UNIT, 100 * UNIT)
-    for _ in 0..6 { let _ = b.step(m, RIGHT) }
+    for _ in 0..6 { let _ = b.step(m, RIGHT, AHEAD) }
     assert b.x >= 300 * UNIT && b.y == 200 * UNIT
-    for _ in 0..30 { let _ = b.step(m, 0) }
+    for _ in 0..30 { let _ = b.step(m, 0, AHEAD) }
     assert b.x >= 300 * UNIT
     // Out, and in again: back to the first one.
-    for _ in 0..8 { let _ = b.step(m, RIGHT) }
-    for _ in 0..8 { let _ = b.step(m, LEFT) }
+    for _ in 0..8 { let _ = b.step(m, RIGHT, AHEAD) }
+    for _ in 0..8 { let _ = b.step(m, LEFT, AHEAD) }
     assert b.x < 120 * UNIT
 }

@@ -10,7 +10,7 @@ priv fn with(players: u64) -> Pond {
     p
 }
 
-priv fn press(mut p: Pond, slot: u64, seq: u16, buttons: u8) { p.input(slot, [1, (seq & 255).to_u8(), (seq >> 8).to_u8(), buttons, (p.steps & 255).to_u8()]) }
+priv fn press(mut p: Pond, slot: u64, seq: u16, buttons: u8) { p.input(slot, [1, (seq & 255).to_u8(), (seq >> 8).to_u8(), buttons, (p.steps & 255).to_u8(), AHEAD]) }
 
 /// Steps with every hunter pressing the same.
 priv fn run(mut p: Pond, steps: u64, buttons: u8) {
@@ -40,12 +40,39 @@ test "a net takes what its hunter saw, but not from long ago" {
             if n + gone == 24 { p.frogs[0].x += 90 * UNIT }
             let buttons = if n == 24 - FLIGHT { THROW } else { STILL }
             let seq = p.hunters[0].ack + 1
-            p.input(0, [1, (seq & 255).to_u8(), (seq >> 8).to_u8(), buttons, ((p.steps + 257 - told) & 255).to_u8()])
+            p.input(0, [1, (seq & 255).to_u8(), (seq >> 8).to_u8(), buttons, ((p.steps + 257 - told) & 255).to_u8(), AHEAD])
             p.tick()
         }
         assert b.x == p.hunters[0].body.x && p.hunters[0].body.swing == FLIGHT
         assert p.frogs[0].here != caught
     }
+}
+
+test "a mouse aims one way while the keys walk another" {
+    let (a, b) = (Body.at(200 * UNIT, 130 * UNIT), Body.at(200 * UNIT, 130 * UNIT))
+    for n in 0..20 {
+        let _ = a.step(Map.plain(0), RIGHT, 48)
+        let _ = b.step(Map.plain(0), RIGHT, AHEAD)
+        // As fast as without it.
+        assert a.x == b.x && a.y == b.y && a.head == 48
+    }
+    let _ = a.step(Map.plain(0), LEFT | THROW, 16)
+    assert a.nx == a.x && a.ny == a.y + REACH
+    // What isn't a heading is no aim.
+    let _ = b.step(Map.plain(0), LEFT, 64)
+    assert b.head == 32
+}
+
+test "nets wait their second, however many moves a page sends" {
+    let p = with(2)
+    let (throws, seq) = (0u64, 0u16)
+    for _ in 0..900 {
+        for _ in 0..10 { seq += 1; press(mut p, 0, seq, THROW) }
+        let before = p.hunters[0].body.cool
+        p.tick()
+        if p.hunters[0].body.cool > before { throws += 1 }
+    }
+    assert throws == 30
 }
 
 test "two nets never take the same frog" {
@@ -130,7 +157,7 @@ test "a room for anybody starts by itself, and goes on" {
 test "a finger goes any way, as fast as keys do" {
     for head in 0..HEADS {
         let b = Body.at(200 * UNIT, 130 * UNIT)
-        for _ in 0..20 { let _ = b.step(Map.plain(0), stick(head)) }
+        for _ in 0..20 { let _ = b.step(Map.plain(0), stick(head), AHEAD) }
         assert b.head == head
         let (dx, dy) = (b.x - 200 * UNIT, b.y - 130 * UNIT)
         let far = dx * dx + dy * dy
@@ -141,8 +168,8 @@ test "a finger goes any way, as fast as keys do" {
         let (a, b) = (Body.at(200 * UNIT, 130 * UNIT), Body.at(200 * UNIT, 130 * UNIT))
         for n in 0..40 {
             let net = if n == 7 { THROW } else { 0 }
-            let _ = a.step(Map.plain(0), keys | net)
-            let _ = b.step(Map.plain(0), stick(head) | net)
+            let _ = a.step(Map.plain(0), keys | net, AHEAD)
+            let _ = b.step(Map.plain(0), stick(head) | net, AHEAD)
         }
         assert a == b
     }
@@ -191,7 +218,7 @@ test "the net takes one second to be ready again" {
     let throws: u64 = 0
     for _ in 0..90 {
         let before = b.cool
-        let _ = b.step(Map.plain(0), THROW)
+        let _ = b.step(Map.plain(0), THROW, AHEAD)
         if b.cool > before { throws += 1 }
     }
     assert throws == 3

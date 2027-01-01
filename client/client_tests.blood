@@ -19,9 +19,10 @@ test "what you see of yourself is what the server will decide" (seed: u64, mut t
     let bodies: Vec<pond.Body> = [c.body]
     for n in 0..300u64 {
         let buttons = t.pick(256).to_u8()
-        let seq = c.move_(buttons)
+        let aimed = t.pick(256).to_u8()
+        let seq = c.move_(buttons, aimed)
         bodies.push(c.body)
-        moves.push([1, (seq & 255).to_u8(), (seq >> 8).to_u8(), buttons, c.seen(256)])
+        moves.push([1, (seq & 255).to_u8(), (seq >> 8).to_u8(), buttons, c.seen(256), aimed])
         if n >= 5 { p.input(0, moves[n - 5]) }
         p.tick()
         states.push(state(p, 0))
@@ -40,7 +41,7 @@ test "a wrong position is corrected little by little" {
     p.join(0, "Ann")
     let c = Client.new()
     c.state(state(p, 0))
-    for _ in 0..3 { let _ = c.move_(pond.RIGHT) }
+    for _ in 0..3 { let _ = c.move_(pond.RIGHT, pond.AHEAD) }
     let (seen, _) = c.shown(256)
     // The server never got those moves, and says it used them.
     p.hunters[0].ack = 3
@@ -48,7 +49,7 @@ test "a wrong position is corrected little by little" {
     assert c.body.x == p.hunters[0].body.x
     let (now, _) = c.shown(256)
     assert now == seen
-    for _ in 0..40 { let _ = c.move_(0) }
+    for _ in 0..40 { let _ = c.move_(0, pond.AHEAD) }
     let (later, _) = c.shown(256)
     assert (later - c.body.x).abs() < pond.UNIT
 }
@@ -61,8 +62,8 @@ test "moves are counted past the limit of their number" {
     c.seq = 65_530
     p.hunters[0].ack = 65_530
     for _ in 0..20 {
-        let seq = c.move_(pond.LEFT)
-        p.input(0, [1, (seq & 255).to_u8(), (seq >> 8).to_u8(), pond.LEFT, c.seen(256)])
+        let seq = c.move_(pond.LEFT, pond.AHEAD)
+        p.input(0, [1, (seq & 255).to_u8(), (seq >> 8).to_u8(), pond.LEFT, c.seen(256), pond.AHEAD])
         p.tick()
     }
     c.state(state(p, 0))
@@ -81,7 +82,7 @@ test "drawing stays inside the canvas, whatever arrives" (seed: u64, mut t: std.
         let b = state(p, t.pick(8))
         for _ in 0..t.pick(4) { b[if t.pick(9) == 0 { 2 } else { 13 + t.pick(b.len() - 13) }] = t.pick(256).to_u8() }
         c.state(b)
-        let _ = c.move_(t.pick(256).to_u8())
+        let _ = c.move_(t.pick(256).to_u8(), t.pick(256).to_u8())
         draw(mut c, mut px.slice_mut(0, size), back, t.pick(300).to_u32(), t.pick(300).to_u32(), t.pick(200).to_u32())
         p.tick()
     }
@@ -143,7 +144,7 @@ priv fn hunting(seed: u64, wait: u64) -> (u64, u64) {
         }
         let near = (gx - nx) * (gx - nx) + (gy - ny) * (gy - ny) < (12 * pond.UNIT) * (12 * pond.UNIT)
         let buttons = pond.stick(head) | (if near { pond.THROW } else { 0 })
-        let seq = c.move_(buttons)
+        let seq = c.move_(buttons, pond.AHEAD)
         if c.body.swing == pond.FLIGHT {
             for i in 0..pond.FROGS {
                 let .Some((x, y)) = frog_at(c, i, t) else { continue }
@@ -151,7 +152,7 @@ priv fn hunting(seed: u64, wait: u64) -> (u64, u64) {
                 if dx * dx + dy * dy <= pond.NET * pond.NET { seen += 1; due.push((n + wait, i)) }
             }
         }
-        moves.push([1, (seq & 255).to_u8(), (seq >> 8).to_u8(), buttons, c.seen(t)])
+        moves.push([1, (seq & 255).to_u8(), (seq >> 8).to_u8(), buttons, c.seen(t), pond.AHEAD])
         if n >= wait { p.input(0, moves[n - wait]) }
         let before = p
         p.tick()
@@ -169,4 +170,39 @@ test "a frog that you see under your net is yours, also far from the server" {
         assert seen > 60
         assert missed == 0
     }
+}
+
+test "the page hears each throw once, and its own frogs" {
+    let p = pond.Pond.new(3)
+    p.join(0, "Ann")
+    for _ in 0..40 { p.tick() }
+    let c = Client.new()
+    c.state(state(p, 0))
+    let (threw, landed, ready, took) = (0u64, 0u64, 0u64, 0u64)
+    for n in 0..300u64 {
+        // A frog in front, now and then.
+        let (x, y) = pond.aim(p.hunters[0].body)
+        if n % 90 == 1 {
+            for i in 0..pond.FROGS {
+                if !p.frogs[i].here { continue }
+                p.frogs[i].x = x
+                p.frogs[i].y = y
+                p.frogs[i].air = 0
+                p.frogs[i].rest = 1000
+                p.frogs[i].idle = 1000
+                break
+            }
+        }
+        let seq = c.move_(pond.THROW, pond.AHEAD)
+        p.input(0, [1, (seq & 255).to_u8(), (seq >> 8).to_u8(), pond.THROW, c.seen(256), pond.AHEAD])
+        p.tick()
+        c.state(state(p, 0))
+        let news = c.heard()
+        if (news & THREW) != 0 { threw += 1 }
+        if (news & LANDED) != 0 { landed += 1 }
+        if (news & READY) != 0 { ready += 1 }
+        if (news & (TOOK | TOOK_GOLD)) != 0 { took += 1 }
+        assert (news & LOST) == 0 && c.heard() == 0
+    }
+    assert threw == 10 && landed == 10 && took >= 3
 }

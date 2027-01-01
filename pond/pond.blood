@@ -102,7 +102,7 @@ priv fn far2(ax: i64, ay: i64, bx: i64, by: i64) -> i64 { (ax - bx) * (ax - bx) 
 pub struct Body {
     pub x: i64,
     pub y: i64,
-    /// Where they go, and where their net will.
+    /// Where they look, and where their net will go.
     pub head: u64,
     /// Steps until the net is ready.
     pub cool: u64,
@@ -180,12 +180,16 @@ priv fn Body.spin(mut b: Body, m: Map) {
     b.dizzy = false
 }
 
-/// One step with these buttons. Returns whether the net lands in it.
-pub fn Body.step(mut b: Body, m: Map, buttons: u8) -> bool {
+/// The aim of who has no mouse: the net goes where they walk.
+pub const AHEAD: u8 = 255
+
+/// One step with these buttons, and the heading of the net. Returns whether the net lands in it.
+pub fn Body.step(mut b: Body, m: Map, buttons: u8, aimed: u8) -> bool {
     if heading(buttons) is .Some(head) {
         b.head = head
         b.walk(m)
     }
+    if aimed.to_u64() < HEADS { b.head = aimed.to_u64() }
     b.spin(m)
     if b.cool > 0 { b.cool -= 1 }
     if b.swing != REST {
@@ -220,6 +224,7 @@ pub struct Hunter {
     priv seqs: [u16; 4] = [0; 4],
     /// The step of the pond that they saw with each move.
     priv seens: [u8; 4] = [0; 4],
+    priv aims: [u8; 4] = [255; 4],
     priv queued: u64 = 0,
     priv saved: u64 = 0,
     /// Steps since the last time they pressed something.
@@ -349,8 +354,9 @@ pub fn Pond.leave(mut p: Pond, slot: u64) {
     for i in 0..SEATS { if p.hunters[i].here && p.hunters[i].since < first { first = p.hunters[i].since; p.host = i } }
 }
 
-/// A message from a page: `1, number (2 bytes), buttons, step` is a move, with
-/// the last byte of the step of the pond that they were seeing, and `2` starts a match
+/// A message from a page: `1, number (2 bytes), buttons, step, aim` is a move:
+/// `step` is the last byte of the step of the pond that they were seeing, and `aim` the heading of
+/// the net, or `AHEAD`. And `2` starts a match
 /// if it comes from the host. Anything else is ignored.
 pub fn Pond.input(mut p: Pond, slot: u64, data: [u8]) {
     if slot >= SEATS || !p.hunters[slot].here { return }
@@ -358,12 +364,13 @@ pub fn Pond.input(mut p: Pond, slot: u64, data: [u8]) {
         p.hunters[slot].still = 0
         if slot == p.host && !p.open { p.start() }
     }
-    if data.len == 5 && data[0] == 1 {
+    if data.len == 6 && data[0] == 1 {
         let q = p.hunters[slot].queued
         if q >= SAVED { return }
         p.hunters[slot].seqs[q] = std.bytes.load_u16_le(data, 1)
         p.hunters[slot].moves[q] = data[3]
         p.hunters[slot].seens[q] = data[4]
+        p.hunters[slot].aims[q] = data[5]
         p.hunters[slot].queued = q + 1
     }
 }
@@ -441,7 +448,7 @@ priv fn Pond.hunt(mut p: Pond, slot: u64) {
         h.saved -= 1
         h.ack = h.seqs[used]
         if h.moves[used] != 0 { h.still = 0 }
-        let lands = h.body.step(p.map, h.moves[used])
+        let lands = h.body.step(p.map, h.moves[used], h.aims[used])
         if lands { h.score += p.catches(h.body, h.seens[used]) }
         used += 1
     }
@@ -449,6 +456,7 @@ priv fn Pond.hunt(mut p: Pond, slot: u64) {
         h.moves[i - used] = h.moves[i]
         h.seqs[i - used] = h.seqs[i]
         h.seens[i - used] = h.seens[i]
+        h.aims[i - used] = h.aims[i]
     }
     h.queued -= used
     p.hunters[slot] = h

@@ -29,6 +29,9 @@ const open = async (who, options = {}, query = "") => {
   // To look at what the page sends.
   await page.addInitScript(() => {
     globalThis.sent = [];
+    // And to count what sounds.
+    globalThis.sounds = 0;
+    for (const Node of [OscillatorNode, AudioBufferSourceNode]) { const real = Node.prototype.start; Node.prototype.start = function (...a) { globalThis.sounds++; return real.apply(this, a); }; }
     const Real = WebSocket;
     globalThis.WebSocket = class extends Real { send(b) { globalThis.sent.push([...b]); super.send(b); } };
   });
@@ -152,6 +155,53 @@ const checks = {
     await sleep(120);
     assert.equal((await moves()).at(-1), 0, "nothing stays pressed");
     await ann.context().close(); await ben.context().close();
+  },
+  async "the mouse aims and throws, and the sound can be turned off"() {
+    const ann = await open("Ann");
+    await ann.click("#create");
+    await on(ann, "lobby");
+    assert.ok((await text(ann, "warm")).startsWith("Warm-up") && await ann.isVisible("#warm"));
+    await sleep(900);
+    const moves = () => ann.evaluate(() => globalThis.sent.splice(0).filter((m) => m[1] === 1));
+    const r = await ann.$eval("#pond", (c) => { const { left, top, width, height } = c.getBoundingClientRect(); return { left, top, width, height }; });
+    await moves();
+    await sleep(120);
+    assert.ok((await moves()).every((m) => m[6] === 255), "without the mouse, the net goes ahead");
+    // To each corner, while the keys walk to one side.
+    await ann.keyboard.down("KeyA");
+    for (const [x, y, from, to] of [[1.01, .2, 48, 64], [.98, .98, 0, 16], [.02, .98, 16, 32], [.02, .02, 32, 48]]) {
+      await ann.mouse.move(r.left + r.width * x, r.top + r.height * y);
+      await sleep(150);
+      const m = (await moves()).at(-1);
+      assert.ok(m[4] === 1 && m[6] >= from && m[6] <= to, `${m}`);
+    }
+    await ann.keyboard.up("KeyA");
+    const before = await ann.evaluate(() => globalThis.sounds);
+    await ann.mouse.click(r.left + r.width * .5, r.top + r.height * .9);
+    await sleep(400);
+    assert.ok((await moves()).some((m) => m[4] & 16), "a click throws");
+    assert.ok(await ann.evaluate(() => globalThis.sounds) > before, "and it sounds");
+    await shoot(ann, "r-warm");
+    // The space bar throws where they walk.
+    await ann.keyboard.press("Space");
+    await sleep(100);
+    assert.equal((await moves()).at(-1)[6], 255);
+    // Muted with the button, and it stays after a reload. The space bar is still for the net.
+    await ann.click("#sound");
+    assert.equal(await ann.getAttribute("#sound", "aria-pressed"), "true");
+    await sleep(1200);
+    await moves();
+    const muted = await ann.evaluate(() => globalThis.sounds);
+    await ann.keyboard.press("Space");
+    await sleep(300);
+    assert.ok((await moves()).some((m) => m[4] & 16));
+    assert.equal(await ann.evaluate(() => globalThis.sounds), muted);
+    await ann.reload();
+    await ann.waitForSelector("body[data-screen=menu]");
+    assert.equal(await ann.getAttribute("#sound", "aria-pressed"), "true");
+    await ann.press("body", "KeyM");
+    assert.equal(await ann.getAttribute("#sound", "aria-pressed"), "false");
+    await ann.context().close();
   },
   async "names with bad words stop at the page, and at the server"() {
     const page = await open("sh1t");

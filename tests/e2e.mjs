@@ -132,7 +132,7 @@ try {
         const state = new Array(200).fill(99);
         state.splice(0, 8, 1, 0, 1, 2, 3, 4, 255, 255);
         const words = (x) => [...new TextEncoder().encode(x)];
-        const all = [state, [1], [3, 99, 99], [18, 3, 255, 255], [17, 255, 255, 255, 255], words("score=999"), words('{"score":999}'), [], [1, 255, 255, 0, 0], [2], [1, 0, 0, 224, 9], [1, 0, 0, 240, 200]];
+        const all = [state, [1], [3, 99, 99], [18, 3, 255, 255], [17, 255, 255, 255, 255], words("score=999"), words('{"score":999}'), [], [1, 255, 255, 0, 0, 0], [2], [1, 0, 0, 224, 9, 255], [1, 0, 0, 240, 200, 77]];
         if (globalThis.wire.readyState === 1) globalThis.wire.send(Uint8Array.of(4, ...all[i % all.length]));
       }, i);
       await sleep(500);

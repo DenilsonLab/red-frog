@@ -11,16 +11,20 @@ Write your name, up to 12 letters. Then:
 - **Play with anyone** takes you to a room with other people. With two players the match starts by itself in 10 seconds, and the next one 12 seconds after each end. If you are alone, wait, or send the link of **Copy link**.
 - **Create a room for friends** makes a room that only people with its link or its 6 letters can find. Who opens the link only has to write a name and choose **Join room**. You are the host: with two players or more, only you can choose **Start**. If you leave, the host is who has been there the longest.
 
-Before a match you can walk around and try your net. **Leave** takes you out at any moment: in a match, press it twice, and you lose your points.
+Before a match you can walk around and try your net. It is a warm-up: you can catch frogs, but points start with the match. **Leave** takes you out at any moment: in a match, press it twice, and you lose your points.
 
 Names with bad words in English aren't allowed, also written with numbers, spaces or repeated letters. No list has them all.
 
 | | Computer | Phone |
 |---|---|---|
 | Move | Arrows, or W A S D | Put a finger anywhere on the left half and slide it, in any direction |
-| Throw the net | Space bar | Touch anywhere on the right half |
+| Throw the net | Space bar, or aim and click with the mouse | Touch anywhere on the right half |
 
-The net lands in front of you, where the dashed circle is, and takes one second to be ready again. The dashed circle comes back when it is.
+The net lands in front of you, where the dashed circle is, and takes one second to be ready again. The dashed circle comes back when it is. With the mouse, the circle goes around you towards the pointer, while you walk any other way. The net reaches the same.
+
+You can hold the button to throw once per second, and nobody can throw faster: the server counts that second. Aiming gives many more points than throwing all the time.
+
+The button at the top right, or the M key, turns the sound off, and your browser remembers it.
 
 - A red frog is 1 point. A golden one is 3, and it is faster and sees you from farther away.
 - Frogs jump away when you come near, and then rest for a moment. That is the time to throw.
