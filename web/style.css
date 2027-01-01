@@ -271,7 +271,8 @@ pre { margin: 12px 0 0; padding: 10px 14px; overflow-x: auto; border-left: 4px s
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 @media (prefers-reduced-motion: no-preference) {
   /* The boards drop on their ropes, and the frog breathes. */
-  :is(#results, #sign) { transform-origin: 50% -40px; animation: drop .5s cubic-bezier(.2, 1.3, .4, 1); }
+  #sign { transform-origin: 50% -40px; }
+  :is(#results, #sign) { animation: drop .5s cubic-bezier(.2, 1.3, .4, 1); }
   @keyframes drop { from { transform: translateY(-60px) rotate(-4deg); opacity: 0; } }
   #menu img { animation: breathe 2.4s steps(6) infinite; }
   @keyframes breathe { 50% { transform: scale(1.05, .94); } }
