@@ -1,14 +1,19 @@
 # red-frog
 
+**English** · [Español](README.es.md)
+
 A frog hunt for 2 to 8 players in the same pond, on a computer or a phone. Written in [Blood](https://blood-lang.org).
 
 ![Three hunters with straw hats among frogs and lily pads](docs/match.png)
 
 Each player has a net that recharges in a second. A green frog is 1 point, and a golden one, faster, is 3. After 90 seconds, whoever has more points wins. Create a room, share its code, and start when there are at least two.
 
+- [Guide](docs/GUIDE.md): how to play, with friends too, and how to change the game.
+- [Skill](skills/red-frog/SKILL.md): the same for AI agents, and for starting another game from this one.
+
 ## Play
 
-You need Blood 0.0.29, and [red-https](https://github.com/DenilsonLab/red-https) next to this folder and already built.
+You need Blood 0.0.29, access to [red-sync](https://github.com/DenilsonLab/red-sync), and [red-https](https://github.com/DenilsonLab/red-https) next to this folder and already built.
 
 ```bash
 ./build.sh
@@ -27,7 +32,7 @@ Trust `out/cert/ca.pem` in your system first: browsers don't let a page skip the
 
 Without certificates: run `out/red-frog` alone, and serve `out/web` with any `http://localhost` server.
 
-For other computers, use a certificate for your domain, `--public` in both programs, and your domain in `connect-src`.
+For other computers, use a certificate for your domain, `--public` in both programs, and your domain in `connect-src`. The [guide](docs/GUIDE.md#play-with-friends) has every step.
 
 ## How it is made
 

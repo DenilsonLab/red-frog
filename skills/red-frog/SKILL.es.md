@@ -1,0 +1,150 @@
+---
+name: red-frog
+description: Úsala para compilar, ejecutar, probar, cambiar o publicar Frog Hunt (el repositorio red-frog), o para hacer a partir de él otro juego multijugador pequeño de navegador en Blood con red-sync y redraw. Explica las opciones del servidor, los certificados, dónde están las reglas, la predicción y el dibujo, y errores como "Can't reach the match server", una página que no pasa de la carga o un cazador que se desliza solo.
+---
+
+# red-frog
+
+Un juego multijugador en el que decide el servidor. `pond/` tiene las reglas y se compila dos veces: en el servidor, y en el WebAssembly de la página, que ejecuta tus propios movimientos antes que el servidor. **Después de cambiar las reglas, compila los dos con `./build.sh` y reinicia el servidor.**
+
+En inglés: [SKILL.md](SKILL.md). Para personas: [la guía](../../docs/GUIDE.es.md).
+
+## Compilar y ejecutar
+
+Necesitas Blood 0.0.29, y acceso con git a `DenilsonLab/red-sync`, que es privado. La compilación lo descarga, y también redraw.
+
+```bash
+./build.sh          # out/red-frog (servidor) y out/web (página)
+```
+
+Sin certificados, solo en este ordenador:
+
+```bash
+out/red-frog
+python3 -m http.server 8000 --bind 127.0.0.1 --directory out/web     # en otra terminal
+```
+
+Abre <http://localhost:8000>. La página busca el servidor de partidas en su mismo host, puerto 9443.
+
+Con certificados necesitas además [red-https](https://github.com/DenilsonLab/red-https) (privado) al lado de esta carpeta, y OpenSSL:
+
+```bash
+(cd ../red-https && blood build red_https.main --release -o out/red-https)
+../red-https/scripts/dev-cert.sh out/cert
+out/red-frog --cert out/cert/cert.pem --key out/cert/key.pem
+# en otra terminal:
+../red-https/out/red-https --root out/web --cert out/cert/cert.pem --key out/cert/key.pem \
+  --csp "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' wss://localhost:9443"
+```
+
+Confía en `out/cert/ca.pem` antes de abrir <https://localhost:8443>. Para Chromium en Linux:
+
+```bash
+mkdir -p ~/.pki/nssdb
+certutil -d sql:$HOME/.pki/nssdb -A -t C,, -n red-frog -i out/cert/ca.pem    # -D -n red-frog lo quita
+```
+
+Para otros ordenadores, sigue [la guía](../../docs/GUIDE.es.md#juega-con-amigos).
+
+### Opciones de `out/red-frog`
+
+| Opción | Qué hace |
+|---|---|
+| `--port PORT` | 9443 si no dices otro. Con otro, escribe la dirección entera en `<meta name="red-sync">` de `web/index.html`, como `wss://localhost:9500`, y en `connect-src` |
+| `--cert FILE`, `--key FILE` | Cadena de certificados y clave privada, en PEM. Los dos o ninguno. Ninguno significa `ws://` |
+| `--origin URL` | Otro origen cuyas páginas pueden jugar, como `https://example.com`. Exacto, con su puerto. Se puede repetir |
+| `--public` | Escucha a otros ordenadores. Necesita `--cert` y `--key` |
+
+Los certificados se leen una vez, al arrancar. Las salas viven en memoria: un reinicio las termina.
+
+## Dónde está cada cosa
+
+| Qué | Dónde |
+|---|---|
+| Reglas, constantes, ranas, puntos | `pond/pond.blood` |
+| El estado en bytes, y su lector | `pond/wire.blood`: `Pond.write`, `View.read` |
+| Predicción y corrección de tu cazador | `client/client.blood`: `move_`, `state`, `shown` |
+| Cada píxel del estanque | `client/draw.blood`: `paint` una vez, `draw` en cada fotograma |
+| Funciones que llama la página | `client/web.blood`, todas `hunt_*` |
+| Opciones, y la unión con red-sync | `server/main.blood` |
+| Pantallas, teclas, dedos, textos | `web/game.js`, `web/index.html`, `web/style.css` |
+| La conexión, y volver tras un corte | `web/red-sync.js`, copia de `js/red-sync.js` de red-sync. No lo edites aquí |
+
+Las distancias son enteros en 1/16 de píxel (`UNIT`), y los tiempos son pasos, 30 por segundo. No uses decimales, el reloj ni otro azar en `pond/`: los dos lados deben obtener lo mismo.
+
+## Cambiar cosas comunes
+
+En `pond/pond.blood` si no se dice otro archivo. "Pruebas" son las de `pond/pond_tests.blood` que llevan escrito el valor antiguo.
+
+| Para cambiar | Edita | Además |
+|---|---|---|
+| Duración | `MATCH`, segundos × 30. Hasta 65.535 pasos (36 minutos): el reloj viaja en 16 bits | Pruebas: 2700, 2699 y 2650. La descripción de `index.html`, y el tiempo de `tests/e2e.mjs` |
+| Puntos | `Pond.catches`: `if f.gold { 3 } else { 1 }` | Pruebas: 1 y 4. `draw.blood` pinta `+3` o más en dorado |
+| Cuántas son doradas | `Pond.hatch`: `p.roll(6) == 0` es 1 de cada 6 | |
+| Velocidad de los cazadores | `SPEED`, por paso. 40 son 75 píxeles por segundo | |
+| Recarga de la red | `RELOAD`, hasta 255 | `game.js`: `(cool * 100) / 30`. Pruebas: 3 lanzamientos |
+| Tamaño de la red | `NET` | `draw.blood`, en `hunter`: `6 + … * 14 / 4`, donde 6 + 14 es el radio en píxeles |
+| Cómo huyen las ranas | `fear` en `Pond.hop`, `far` en `Pond.leap` | |
+| Número de ranas | `wanted` en `Pond.tick`: `6 + 2 * jugadores` | Si pasa de 22: `FROGS`, cada `[Frog; 22]` y `[Frog {}; 22]`, y `[Seen; 22]` y `[Seen {}; 22]` en `wire.blood`. Hasta 128. Pruebas: 10 y 22 |
+| Jugar a solas, para probar | `p.players() < 2` en `Pond.start` | `game.js`: los dos `all.length < 2`. Pruebas: la primera |
+| Menos jugadores | `server/main.blood`: añade `limits: red_sync.Limits { seats: 4 }` a `red_sync.Config` | `game.js`: "It holds 8" |
+| Más jugadores | Lo anterior, y `SEATS`, y cada `[Hunter; 8]` y `[Hunter {}; 8]` en `pond.blood` y `wire.blood` | `game.js`: `SEATS`, `RIBBONS`. `draw.blood`: `RIBBONS` y `slot % 8`. Más ranas, o dejan de crecer. `join` pone los asientos 8 en adelante encima de los primeros: probado con 12 |
+| Color de un jugador | `RIBBONS` en `draw.blood` **y** en `game.js` | |
+| Color de ranas, agua, nenúfares | `frog`, `paint` y `lily` en `draw.blood` | La página de alrededor: las variables de `style.css` |
+| Textos | `index.html`, y `PROBLEMS` y `say(...)` en `game.js` | `tests/e2e.mjs` busca algunos |
+| Título grande | `write("FROG", …)` y `write("HUNT", …)` en `game.js` | En su lienzo caben cuatro letras. También `<title>` y `<h1>` |
+
+## Qué debe seguir igual
+
+- **Las reglas:** servidor y `hunt.wasm` de la misma compilación. `Pond.write` y `View.read` cambian juntos, byte a byte.
+- **`web/game.js` repite valores de `pond/`:** las fases, los bits de un movimiento, `SEATS`, los 30 pasos por segundo y `RELOAD`. También da por hechos 15 estados por segundo de red-sync (`STATE`) y hasta 4096 bytes en cada uno.
+- **El tamaño del estanque, 480 × 270:** `pond.blood`, `client.blood`, `SIZE` en `draw.blood`, `game.js` y el lienzo de `index.html`.
+- **Las longitudes de las listas** son números y no constantes: `FROGS` y `SEATS` no las cambian.
+- Una función que llama la página necesita `@export("hunt_…")`. Los registros que pasan a WebAssembly necesitan `@repr(C) @derive(Copy)`.
+
+## Probar
+
+```bash
+blood test pond/ client/                               # 19 pruebas de reglas, bytes, predicción y dibujo
+NODE_PATH=$(npm root -g) node tests/e2e.mjs            # una partida de 90 segundos en tres navegadores
+node tests/load.mjs ws://127.0.0.1:9443 40 8           # 40 salas llenas, 8 segundos, contra un servidor en marcha
+```
+
+`e2e.mjs` necesita `./build.sh`, red-https compilado al lado (o `RED_HTTPS=carpeta`), Playwright con Chromium, y libres los puertos 8443, 8444, 9443 y 9444. `SHOTS=carpeta` guarda imágenes: la carpeta debe existir. `load.mjs` necesita Node 22.
+
+**Fallo conocido:** `e2e.mjs` acaba a menudo con `page.tap: Timeout 30000ms` en `#throw`. Es la prueba y no el juego: toca la red justo cuando los resultados la esconden. Para ver pasar el resto, ejecuta una copia que perdone ese toque:
+
+```bash
+sed 's|page.tap("#throw")|page.tap("#throw", { timeout: 1000 }).catch(() => {})|' tests/e2e.mjs > tests/e2e-tmp.mjs
+NODE_PATH=$(npm root -g) node tests/e2e-tmp.mjs; rm tests/e2e-tmp.mjs
+```
+
+También puede fallar `somebody caught a frog`, porque sus jugadores se mueven al azar: repítela.
+
+## Errores
+
+| Lo que ves | Causa |
+|---|---|
+| "Can’t reach the match server." | `out/red-frog` no está en marcha, el navegador no confía en `ca.pem`, a `connect-src` le falta el `wss://host:puerto` exacto, o la página viene de otro host (la consola dice 403: usa `--origin`) |
+| La página se queda vacía, `data-screen="loading"` | Falta `'wasm-unsafe-eval'` en la CSP, el servidor web no envía `application/wasm`, o la página se abrió como archivo |
+| Aceptas el aviso de la página y la partida sigue sin ir | El navegador no puede saltarse el aviso para `wss://`. Confía en `ca.pem` |
+| Un cambio no se ve | Falta `./build.sh`, o el servidor es el antiguo. red-https también lee sus archivos solo al arrancar |
+| Tu cazador se desliza o salta todo el rato | `hunt.wasm` y el servidor tienen reglas distintas |
+| `index 22 out of bounds for len 22` | Creció `FROGS` y una lista no |
+| `can't listen on …: is the port in use?` | Hay otro `red-frog` en marcha |
+| `…holds a private key: take it out of the folder` | red-https sirve `out` y no `out/web` |
+| Una compilación pide un permiso (`Grant`) | Van solo en el `workspace.blood` de la raíz. `blood pkg lock` se ejecuta dentro de un miembro, como `server/` |
+
+## Empezar otro juego desde este
+
+1. Escribe tus reglas en lugar de `pond/pond.blood`, con un `step` que la página pueda adelantar. Mantén los enteros y la semilla.
+2. Escribe lo que ve cada jugador en `wire.blood`, y léelo. Conserva la prueba que compara los dos, y la de bytes al azar: `input` recibe cualquier cosa.
+3. `server/main.blood` solo los une: las siete funciones de `red_sync.Game`.
+4. Conserva `move_` y `state` de `client.blood`, y cambia el dibujo y la página.
+
+## Límites
+
+- 8 jugadores por sala, 256 salas y 1.000 conexiones, los valores de red-sync. Los nombres tienen hasta 12 caracteres.
+- Un jugador que se corta tiene 10 segundos para volver al mismo asiento. Recargar la página lo pierde.
+- La letra del estanque solo tiene el alfabeto latino: los demás muestran `?` sobre el jugador. La lista de puntos sí los muestra bien.
+- Nadie lo ha probado todavía en un móvil real, entre dos ordenadores ni en internet.
