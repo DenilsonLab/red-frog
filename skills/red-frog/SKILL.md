@@ -79,7 +79,7 @@ Certificates are read once, at the start. Rooms live in memory: a restart ends t
 | Functions that the page calls | `client/web.blood`, all named `hunt_*` |
 | Options, and the link with red-sync | `server/main.blood` |
 | Screens, keys, touch, texts | `web/game.js`, `web/index.html`, `web/style.css` |
-| Sounds | `web/sound.js`. What happened comes from `Client.heard`, one bit each: the list `NEWS` in `game.js` has the same order |
+| Sounds and music | `web/sound.js`. What happened comes from `Client.heard`, one bit each: the list `NEWS` in `game.js` has the same order |
 | Connection, and coming back after a cut | `web/red-sync.js`, a copy of `js/red-sync.js` of red-sync. Don't edit it here |
 
 Distances are integers in 1/16 of a pixel (`UNIT`), and times are steps, 30 per second. Don't use floats, a clock or other randomness in `pond/`: both sides must get the same result.

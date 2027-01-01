@@ -79,7 +79,7 @@ Los certificados se leen una vez, al arrancar. Las salas viven en memoria: un re
 | Funciones que llama la página | `client/web.blood`, todas `hunt_*` |
 | Opciones, y la unión con red-sync | `server/main.blood` |
 | Pantallas, teclas, dedos, textos | `web/game.js`, `web/index.html`, `web/style.css` |
-| Sonidos | `web/sound.js`. Lo que ha pasado viene de `Client.heard`, un bit cada cosa: la lista `NEWS` de `game.js` tiene el mismo orden |
+| Sonidos y música | `web/sound.js`. Lo que ha pasado viene de `Client.heard`, un bit cada cosa: la lista `NEWS` de `game.js` tiene el mismo orden |
 | La conexión, y volver tras un corte | `web/red-sync.js`, copia de `js/red-sync.js` de red-sync. No lo edites aquí |
 
 Las distancias son enteros en 1/16 de píxel (`UNIT`), y los tiempos son pasos, 30 por segundo. No uses decimales, el reloj ni otro azar en `pond/`: los dos lados deben obtener lo mismo.

@@ -26,7 +26,7 @@ La red cae delante de ti, donde está el círculo de puntos, y tarda un segundo 
 
 Puedes mantener pulsado el botón para lanzar una vez por segundo, y nadie puede lanzar más rápido: el servidor cuenta ese segundo. Apuntar da muchos más puntos que lanzar sin parar.
 
-El botón de arriba a la derecha, o la tecla M, quita el sonido, y tu navegador lo recuerda.
+El botón de arriba a la derecha, o la tecla M, quita los sonidos y la música, y tu navegador lo recuerda.
 
 - Una rana roja vale 1 punto. Una dorada vale 3, y es más rápida y te ve desde más lejos.
 - Las ranas saltan cuando te acercas, y después descansan un momento. Ese es el momento de lanzar.

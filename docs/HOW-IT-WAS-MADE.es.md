@@ -34,6 +34,8 @@ En una sala para cualquiera, dos bots juegan con quien llega solo. Viven en las 
 
 `web/sound.js` hace todos los sonidos en el navegador, con ondas y ruido. Las reglas dicen qué ha pasado, como un lanzamiento o una captura, y la página lo hace sonar. Tu propio lanzamiento suena al momento, sin esperar al servidor.
 
+La música son cuatro compases que dan vueltas, con gotas que cambian cada vez. Tiene más ritmo durante una partida, y se para mientras miras otra pestaña. Está en la misma tonalidad que los sonidos, así que una captura siempre suena afinada.
+
 ## Puntos que nadie puede falsificar
 
 - Una página envía qué botones se pulsan, hacia dónde apunta la red y qué paso del estanque está mostrando, y nada más. El servidor mueve a los cazadores, decide qué atrapa cada red, y cuenta. Ningún mensaje dice "tengo 10 puntos".

@@ -30,8 +30,8 @@ const open = async (who, options = {}, query = "") => {
   await page.addInitScript(() => {
     globalThis.sent = [];
     // And to count what sounds.
-    globalThis.sounds = 0;
-    for (const Node of [OscillatorNode, AudioBufferSourceNode]) { const real = Node.prototype.start; Node.prototype.start = function (...a) { globalThis.sounds++; return real.apply(this, a); }; }
+    globalThis.sounds = globalThis.noises = globalThis.basses = 0;
+    for (const Node of [OscillatorNode, AudioBufferSourceNode]) { const real = Node.prototype.start; Node.prototype.start = function (...a) { globalThis.sounds++; if (Node === AudioBufferSourceNode) globalThis.noises++; else if (this.frequency.value < 140) globalThis.basses++; return real.apply(this, a); }; }
     const Real = WebSocket;
     globalThis.WebSocket = class extends Real { send(b) { globalThis.sent.push([...b]); super.send(b); } };
   });
@@ -63,6 +63,10 @@ const withBots = async () => {
   await shoot(ann, "r-bots");
   // Ann looks at another tab.
   await ann.evaluate(() => { Object.defineProperty(document, "hidden", { value: true, configurable: true }); document.dispatchEvent(new Event("visibilitychange")); });
+  const basses = () => ann.evaluate(() => globalThis.basses);
+  const silent = await basses();
+  await sleep(3000);
+  assert.ok(silent > 3 && await basses() === silent, "the music waits while nobody looks");
   const ben = await open("Ben");
   await ben.click("#quick");
   await on(ben, "playing");
@@ -206,11 +210,13 @@ const checks = {
       assert.ok(m[4] === 1 && m[6] >= from && m[6] <= to, `${m}`);
     }
     await ann.keyboard.up("KeyA");
-    const before = await ann.evaluate(() => globalThis.sounds);
+    // The music has begun, and out of a match only a throw or a frog make noise.
+    assert.ok(await ann.evaluate(() => globalThis.basses) > 0, "there is music");
+    const before = await ann.evaluate(() => globalThis.noises);
     await ann.mouse.click(r.left + r.width * .5, r.top + r.height * .9);
     await sleep(400);
     assert.ok((await moves()).some((m) => m[4] & 16), "a click throws");
-    assert.ok(await ann.evaluate(() => globalThis.sounds) > before, "and it sounds");
+    assert.ok(await ann.evaluate(() => globalThis.noises) > before, "and it sounds");
     await shoot(ann, "r-warm");
     // The space bar throws where they walk.
     await ann.keyboard.press("Space");

@@ -26,7 +26,7 @@ The net lands in front of you, where the dashed circle is, and takes one second 
 
 You can hold the button to throw once per second, and nobody can throw faster: the server counts that second. Aiming gives many more points than throwing all the time.
 
-The button at the top right, or the M key, turns the sound off, and your browser remembers it.
+The button at the top right, or the M key, turns off the sounds and the music, and your browser remembers it.
 
 - A red frog is 1 point. A golden one is 3, and it is faster and sees you from farther away.
 - Frogs jump away when you come near, and then rest for a moment. That is the time to throw.

@@ -1,7 +1,7 @@
 // The page: keys and fingers to moves, and the drawing to the screen. The rules, the prediction
 // and every pixel of the pond come from Blood, in hunt.wasm.
 import { connect } from "./red-sync.js";
-import { mute, play, quiet as muted, wake } from "./sound.js";
+import { music, mute, play, quiet as muted, wake } from "./sound.js";
 
 const $ = (id) => document.getElementById(id);
 const W = 480, H = 270, STEP = 1000 / 30, STATE = 1000 / 15, SEATS = 8;
@@ -92,7 +92,11 @@ function listen() {
   if (news & 128 && !calm.matches) $("throw").animate([{ transform: "scale(1.1)" }, { transform: "none" }], { duration: 180, easing: "ease-out" });
 }
 
-const show = (screen) => { if (document.body.dataset.screen !== screen) document.body.dataset.screen = screen; };
+const show = (screen) => {
+  if (document.body.dataset.screen === screen) return;
+  document.body.dataset.screen = screen;
+  music(screen === "playing" ? "match" : "calm");
+};
 const say = (id, words) => { if ($(id).textContent !== words) $(id).textContent = words; };
 
 const PROBLEMS = {

@@ -34,6 +34,8 @@ In a room for anybody, two bots play with who comes alone. They live in the rule
 
 `web/sound.js` makes every sound in the browser, from waves and noise. The rules say what happened, such as a throw or a catch, and the page plays it. Your own throw sounds at once, without waiting for the server.
 
+The music is four bars that go round, with drops that change each time. It has more rhythm during a match, and stops while you look at another tab. It is in the same key as the sounds, so a catch is always in tune.
+
 ## Points that nobody can forge
 
 - A page sends which buttons are pressed, which way the net aims and which step of the pond it is showing, and nothing else. The server moves the hunters, decides what each net catches, and counts. No message says "I have 10 points".
