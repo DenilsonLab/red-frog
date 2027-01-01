@@ -29,7 +29,7 @@ Open <http://localhost:8000>. The page looks for the match server on its own hos
 With certificates you also need [red-https](https://github.com/DenilsonLab/red-https) (private) next to this folder, and OpenSSL:
 
 ```bash
-(cd ../red-https && blood build red_https.main --release -o out/red-https)
+(cd ../red-https && blood build red_https_cli.main --release -o out/red-https)
 ../red-https/scripts/dev-cert.sh out/cert
 out/red-frog --cert out/cert/cert.pem --key out/cert/key.pem
 # another terminal:
@@ -50,10 +50,14 @@ For other computers, follow [the guide](../../docs/GUIDE.md#play-with-friends).
 
 | Option | What it does |
 |---|---|
-| `--port PORT` | 9443 if you don't say otherwise. With another one, write the whole address in `<meta name="red-sync">` of `web/index.html`, such as `wss://localhost:9500`, and in `connect-src` |
+| `--port PORT` | 9443 if you don't say otherwise. With another one, build with the whole address, `./build.sh wss://localhost:9500`, and write it in `connect-src` |
 | `--cert FILE`, `--key FILE` | Certificate chain and private key, in PEM. Both or none. None means `ws://` |
 | `--origin URL` | Another origin whose pages can play, such as `https://example.com`. Exact, with its port. Can be repeated |
+| `--per-address N` | Connections that one address can have at once: 32. Also N / 4 rooms open, and N rooms and N wrong codes per minute. 0 is no limit |
+| `--proxy ADDRESS` | The proxy in front, such as `127.0.0.1`. It has to send `X-Forwarded-For`, and only it can connect. Without this, everybody behind it shares one limit |
 | `--public` | Listen to other computers. Needs `--cert` and `--key` |
+
+On the internet, use the files of `deploy/`: [the guide](../../docs/GUIDE.md#on-the-internet) has the steps.
 
 Certificates are read once, at the start. Rooms live in memory: a restart ends them.
 
@@ -87,7 +91,8 @@ In `pond/pond.blood` unless another file is named. "Tests" are the ones in `pond
 | How frogs flee | `fear` in `Pond.hop`, `far` in `Pond.leap` | |
 | Number of frogs | `wanted` in `Pond.tick`: `6 + 2 * players` | If it goes over 22: `FROGS`, every `[Frog; 22]` and `[Frog {}; 22]`, and `[Seen; 22]` and `[Seen {}; 22]` in `wire.blood`. Up to 128. Tests: 10 and 22 |
 | Play alone, to try things | `p.players() < 2` in `Pond.start` | `game.js`: both `all.length < 2`. Tests: the first one |
-| Fewer players | `server/main.blood`: add `limits: red_sync.Limits { seats: 4 }` to `red_sync.Config` | `game.js`: "It holds 8" |
+| Time without playing | `AWAY`, seconds × 30: 5 minutes | `game.js`: "5 minutes". Tests: 8999 and 4001 |
+| Fewer players | `server/main.blood`: add `seats: 4` to `red_sync.Limits` | `game.js`: "It holds 8" |
 | More players | As above, and `SEATS`, and every `[Hunter; 8]` and `[Hunter {}; 8]` in `pond.blood` and `wire.blood` | `game.js`: `SEATS`, `RIBBONS`. `draw.blood`: `RIBBONS` and `slot % 8`. More frogs, or they stop growing. `join` puts seats 8 and up on top of the first ones: tried with 12 |
 | Color of a player | `RIBBONS` in `draw.blood` **and** in `game.js` | |
 | Color of frogs, water, lilies | `frog`, `paint` and `lily` in `draw.blood` | The page around it: the variables of `style.css` |
@@ -105,27 +110,23 @@ In `pond/pond.blood` unless another file is named. "Tests" are the ones in `pond
 ## Test
 
 ```bash
-blood test pond/ client/                               # 19 tests of rules, bytes, prediction and drawing
+blood test pond/ client/                               # 20 tests of rules, bytes, prediction and drawing
 NODE_PATH=$(npm root -g) node tests/e2e.mjs            # a 90-second match in three browsers
-node tests/load.mjs ws://127.0.0.1:9443 40 8           # 40 full rooms, 8 seconds, against a running server
+NODE_PATH=$(npm root -g) node tests/deploy.mjs         # a match through nginx, and the limits; as root, the firewall too
+node tests/load.mjs ws://127.0.0.1:9443 40 8           # 40 full rooms, 8 seconds, against a server with --per-address 0
 ```
 
 `e2e.mjs` needs `./build.sh`, red-https built next to this folder (or `RED_HTTPS=folder`), Playwright with Chromium, and ports 8443, 8444, 9443 and 9444 free. `SHOTS=folder` saves pictures: the folder must exist. `load.mjs` needs Node 22.
 
-**Known fault:** `e2e.mjs` often ends with `page.tap: Timeout 30000ms` on `#throw`. It is the test and not the game: it taps the net just when the results hide it. To see the rest pass, run a copy that forgives that tap:
-
-```bash
-sed 's|page.tap("#throw")|page.tap("#throw", { timeout: 1000 }).catch(() => {})|' tests/e2e.mjs > tests/e2e-tmp.mjs
-NODE_PATH=$(npm root -g) node tests/e2e-tmp.mjs; rm tests/e2e-tmp.mjs
-```
-
-`somebody caught a frog` can fail too, because its players move at random: run it again.
+`somebody caught a frog` can fail, because its players move at random: run it again.
 
 ## Errors
 
 | You see | Cause |
 |---|---|
 | "Can’t reach the match server." | `out/red-frog` isn't running, the browser doesn't trust `ca.pem`, `connect-src` lacks the exact `wss://host:port`, or the page comes from another host (the console says 403: use `--origin`) |
+| "Can’t reach the match server.", behind a proxy | Without `X-Forwarded-For` the answer is 400, and over the limit 429. 429 for everybody: `--proxy` is missing |
+| `the certificate is an authority's (CA:TRUE)` | `openssl req -x509` makes them so. Use `dev-cert.sh`, or add `-addext basicConstraints=critical,CA:FALSE` |
 | The page stays empty, `data-screen="loading"` | No `'wasm-unsafe-eval'` in the CSP, a web server that doesn't send `application/wasm`, or the page opened as a file |
 | A warning on the page is accepted, and the match still fails | A browser can't skip the warning for `wss://`. Trust `ca.pem` |
 | A change isn't seen | `./build.sh` is missing, or the server is the old one. red-https also reads its files only at the start |
@@ -139,12 +140,12 @@ NODE_PATH=$(npm root -g) node tests/e2e-tmp.mjs; rm tests/e2e-tmp.mjs
 
 1. Write your rules in place of `pond/pond.blood`, with a `step` that the page can run ahead. Keep integers and a seed.
 2. Write what each player sees in `wire.blood`, and read it back. Keep the test that compares both, and the one of random bytes: `input` receives anything.
-3. `server/main.blood` only joins them: the seven functions of `red_sync.Game`.
+3. `server/main.blood` only joins them: the functions of `red_sync.Game`.
 4. Keep `move_` and `state` of `client.blood`, and change the drawing and the page.
 
 ## Limits
 
-- 8 players per room, 256 rooms and 1,000 connections, which are the defaults of red-sync. Names have up to 12 characters.
+- 8 players per room, 256 rooms and 1,000 connections, which are the defaults of red-sync. Names have up to 12 characters, and repeated ones get a number.
 - A cut player has 10 seconds to come back to the same seat. Reloading the page loses it.
 - The font of the pond has only Latin letters: other alphabets show `?` over the player. The list of scores shows them well.
 - Nobody has tried it yet on a real phone, between two computers, or on the internet.

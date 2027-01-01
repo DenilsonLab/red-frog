@@ -39,9 +39,11 @@ const proxy = net.createServer((a) => {
 
 const browser = await chromium.launch();
 const errors = [];
-const open = async (who, options, query = "") => {
+const open = async (who, options, query = "", fake) => {
   const context = await browser.newContext({ ...options, ignoreHTTPSErrors: true });
   const page = await context.newPage();
+  // A page only takes a made-up server from before it opens.
+  if (fake) await page.routeWebSocket(/:9443/, (ws) => ws.onMessage((m) => { if (m[0] === 1) fake(ws); }));
   page.on("pageerror", (e) => errors.push(`${who}: ${e.message}`));
   page.on("console", (m) => { if (m.type() === "error" && !(who === "Lou" && m.text().includes("WebSocket"))) errors.push(`${who}: ${m.text()}`); });
   await page.goto(`https://localhost:${who === "Lou" ? 8444 : 8443}/${query}`);
@@ -61,17 +63,30 @@ try {
   await ann.click("#create");
   await screen(ann, "lobby");
   const code = await ann.textContent("#room");
+  assert.match(code, /^[A-Z]{6}$/);
   assert.ok(await ann.isDisabled("#start"), "one player alone can't start");
 
   const zoe = await open("Zoë", devices["iPhone 13"], `?room=${code}`);
   const lou = await open("Lou", { viewport: { width: 1000, height: 700 } }, `?room=${code}`);
   await zoe.tap("#join"); await lou.press("#code", "Enter");
   await Promise.all([screen(zoe, "lobby"), screen(lou, "lobby")]);
-  const wrong = await open("Nobody", {}, "?room=QQQQ");
+  const wrong = await open("Nobody", {}, "?room=QQQQQQ");
   await wrong.click("#join");
   await wrong.waitForFunction(() => document.getElementById("problem").textContent.startsWith("There is no room"));
   await wrong.context().close();
   console.log("pass room with a code, and a wrong code is explained");
+
+  // What takes minutes, or many players, said by a made-up server.
+  for (const [answer, words] of [
+    [(ws) => { ws.send(Buffer.from([17, 0, ...Buffer.from("ABCDEF"), ...Array(16).fill(7)])); setTimeout(() => ws.close({ code: 4003 }), 300); }, "You didn’t play for 5 minutes"],
+    [(ws) => ws.send(Buffer.from([19, 6])), "Too many tries"],
+  ]) {
+    const page = await open("Eve", {}, "", answer);
+    await page.click("#create");
+    await page.waitForFunction((w) => document.getElementById("problem").textContent.startsWith(w), words, { timeout: 5000 });
+    await page.context().close();
+  }
+  console.log("pass the page explains why a player is out");
 
   await ann.click("#start");
   await Promise.all([ann, zoe, lou].map((p) => screen(p, "playing")));
@@ -85,8 +100,13 @@ try {
       await page.keyboard.up(key); await page.keyboard.up("Space");
     }
   };
-  // The phone plays with its finger: the net with taps.
-  const tap = async (page) => { while (playing) { await page.tap("#throw"); await sleep(1050); } };
+  // The phone plays with its finger: the net with taps. The results hide the button, maybe just now.
+  const tap = async (page) => {
+    while (await page.getAttribute("body", "data-screen") === "playing") {
+      try { await page.tap("#throw", { timeout: 2000 }); } catch (e) { if (await page.getAttribute("body", "data-screen") === "playing") throw e; }
+      await sleep(1050);
+    }
+  };
   const walks = [walk(ann), walk(lou), tap(zoe)];
 
   const hostile = (async () => {

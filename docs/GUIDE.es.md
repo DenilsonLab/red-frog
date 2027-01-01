@@ -7,7 +7,7 @@ Cómo se juega, cómo arrancarlo en tu ordenador, cómo jugar con amigos y cómo
 ## Cómo se juega
 
 1. Escribe tu nombre, de hasta 12 letras, y elige **Create a room** (crear una sala).
-2. Manda a tus amigos las 4 letras de la sala, o el enlace de **Copy link** (copiar enlace). Ellos escriben el código y eligen **Join** (entrar).
+2. Manda a tus amigos las 6 letras de la sala, o el enlace de **Copy link** (copiar enlace). Ellos escriben el código y eligen **Join** (entrar).
 3. Con dos jugadores o más, cualquiera puede elegir **Start** (empezar). Antes puedes pasear y probar la red.
 
 | | Ordenador | Móvil |
@@ -22,7 +22,7 @@ La red cae delante de ti, donde está el círculo de puntos, y tarda un segundo 
 - Una red puede atrapar varias ranas.
 - Una partida dura 90 segundos. Después ves quién ha ganado, y **Play again** (jugar otra vez) empieza otra en la misma sala. **Leave** es salir.
 
-Si se corta tu conexión, tienes 10 segundos para volver, y la página lo intenta sola. No la recargues: te daría un asiento nuevo con 0 puntos.
+Si se corta tu conexión, tienes 10 segundos para volver, y la página lo intenta sola. No la recargues: te daría un asiento nuevo con 0 puntos. Si pasas 5 minutos sin pulsar nada, pierdes tu asiento.
 
 ## Arráncalo en tu ordenador
 
@@ -48,7 +48,7 @@ Sirve cualquier otro servidor web que use `http://localhost`. Abrir `index.html`
 Los demás ordenadores solo pueden conectarse con un certificado. Necesitas además [red-https](https://github.com/DenilsonLab/red-https), también privado, en una carpeta al lado de esta, y OpenSSL. Compílalo una vez:
 
 ```bash
-(cd ../red-https && blood build red_https.main --release -o out/red-https)
+(cd ../red-https && blood build red_https_cli.main --release -o out/red-https)
 ```
 
 ### En la misma red
@@ -89,24 +89,52 @@ Si no se abre, mira el cortafuegos de tu ordenador: debe dejar entrar por los pu
 
 ### En internet
 
-> Probado solo en un ordenador, con un dominio inventado. Nadie lo ha puesto todavía en internet.
+> `tests/deploy.mjs` prueba los archivos de [`deploy/`](../deploy) en un solo ordenador: una partida en dos navegadores a través de nginx, y los límites. Los servicios solo se han comprobado con `systemd-analyze`, y nadie ha puesto todavía el juego en internet.
 
-Necesitas un servidor con un dominio y un certificado real para él, como uno de Let's Encrypt. Con uno real, nadie tiene que confiar en nada. Abre los puertos 443 y 9443, y escribe tu dominio y dónde está tu certificado:
+Delante va nginx, con el certificado real. La página y el servidor de partidas se quedan detrás, cerrados al exterior. Necesitas un servidor Linux con systemd, nginx y nftables, un dominio, los puertos 80 y 443 abiertos, y un certificado de Let's Encrypt para el dominio.
+
+Escribe tu dominio en lugar de `frogs.example`:
 
 ```bash
-out/red-frog --public --cert fullchain.pem --key privkey.pem
+./build.sh /play
+../red-https/scripts/dev-cert.sh out/cert
+DOMAIN=frogs.example
+mkdir -p out/deploy
+for f in nginx.conf red-frog.service red-frog-page.service; do sed "s/frogs\.example/$DOMAIN/g" deploy/$f > out/deploy/$f; done
 ```
 
 ```bash
-../red-https/out/red-https --public --port 443 --root out/web --cert fullchain.pem --key privkey.pem \
-  --csp "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' wss://frogs.example:9443"
+sudo mkdir -p /opt/red-frog /etc/red-frog
+sudo cp -r out/red-frog ../red-https/out/red-https out/web /opt/red-frog/
+sudo install -m 644 out/cert/cert.pem out/cert/ca.pem /etc/red-frog/
+sudo install -m 600 out/cert/key.pem /etc/red-frog/
+sudo cp out/deploy/*.service /etc/systemd/system/
+sudo cp out/deploy/nginx.conf /etc/nginx/conf.d/red-frog.conf
 ```
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now red-frog red-frog-page
+sudo nginx -t && sudo systemctl reload nginx
+sudo nft -f deploy/limits.nft
+```
+
+Qué hace cada archivo:
+
+| Archivo | Para qué |
+|---|---|
+| `nginx.conf` | El certificado, y quién es cada visitante. Pone la página en `/` y las partidas en `/play` |
+| `red-frog.service`, `red-frog-page.service` | Arrancan los dos programas con la máquina, y otra vez si terminan. No pueden escribir en ningún sitio |
+| `limits.nft` | Como mucho 64 conexiones de cada dirección, también las calladas, que nginx no cuenta |
 
 Antes de hacerlo, ten en cuenta:
 
-- El puerto 443 necesita permiso del sistema. Sin él, usa el 8443 y escríbelo en la dirección.
-- Los certificados se leen al arrancar. Cuando se renueve el tuyo, reinicia los dos programas. Eso termina las partidas.
-- Cualquiera que tenga la dirección puede crear salas, y no hay un límite por persona.
+- **Carga `limits.nft` después de cada reinicio de la máquina**, o inclúyelo en `/etc/nftables.conf`.
+- Cada dirección puede tener 32 jugadores y 8 salas. Un colegio o una oficina comparten una sola dirección: para más, añade `--per-address 128` a `red-frog.service`, y sube el 64 de `nginx.conf` y el de `limits.nft`.
+- Cada jugador ocupa dos conexiones de nginx. Su `worker_connections 768` habitual basta para unos 380 jugadores en cada uno de sus procesos.
+- El certificado entre nginx y la página dura 90 días. Antes de eso, ejecuta `dev-cert.sh`, copia otra vez sus tres archivos, reinicia `red-frog-page` y recarga nginx.
+- Reiniciar `red-frog` termina las partidas.
+- Esto frena a un ordenador que quiera hacer daño, no a miles a la vez. Para eso, pon delante un servicio como Cloudflare.
 - Blood y su capa de TLS son jóvenes, y nadie los ha auditado.
 
 ## Cambia el juego
@@ -137,5 +165,6 @@ Para lo demás, como la red, el número de ranas o el de jugadores, mira las tab
 | Solo el fondo, sin menú | Ábrelo desde un servidor web y no como archivo. Con red-https, revisa la línea de `--csp` |
 | "There is no room with that code." (no hay ninguna sala con ese código) | Las salas terminan cuando se van todos, o cuando se para el servidor |
 | "That room is full. It holds 8." (la sala está llena) | Crea otra sala |
+| "Too many tries, or too many rooms. Wait a minute." (demasiados intentos o salas) | Demasiados códigos equivocados o salas desde tu dirección, que quizá compartes con otros. Espera, o mira `--per-address` en [la skill](../skills/red-frog/SKILL.es.md) |
 | "is the port in use?" (¿está ocupado el puerto?) | El programa ya está en marcha en otra terminal |
 | Un nombre con `?` sobre el jugador | Las letras del estanque son solo latinas. El nombre sale bien en la lista de arriba |

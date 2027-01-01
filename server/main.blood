@@ -2,11 +2,14 @@ namespace red_frog
 
 /// The match server of the frog hunt.
 @derive(cli.Command)
+@cli.Command(name: "red-frog")
 struct Options {
     @cli.Command(default: "9443", value_name: "PORT", help: "port to listen on") port: u16,
     @cli.Command(value_name: "FILE", help: "certificate chain, in PEM; without it, nothing is encrypted") cert: Option<str>,
     @cli.Command(value_name: "FILE", help: "private key of the certificate, in PEM") key: Option<str>,
     @cli.Command(value_name: "URL", help: "origin of another host whose pages can play, such as https://example.com") origin: Vec<str>,
+    @cli.Command(value_name: "ADDRESS", help: "address of a proxy in front, such as 127.0.0.1, that says who each visitor is in X-Forwarded-For") proxy: Option<str>,
+    @cli.Command(default: "32", value_name: "N", help: "connections that one address can have at once; 0 is no limit") per_address: u64,
     @cli.Command(help: "listen on every network interface, and not only for this computer") public: bool,
 }
 
@@ -20,13 +23,14 @@ impl red_sync.Game for Match {
     fn leave(mut g: Self, slot: u64) { g.pond.leave(slot) }
     fn input(mut g: Self, slot: u64, data: [u8]) { g.pond.input(slot, data) }
     fn tick(mut g: Self) { g.pond.tick() }
+    fn dismisses(g: Self, slot: u64) -> bool { g.pond.away(slot) }
     fn write(g: Self, slot: u64, mut out: std.bytes.Bytes) { g.pond.write(slot, mut out) }
 }
 
 priv struct Stop { why: str }
 
-fn run(o: Options) needs { std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Random, std.sys.Signals, std.sys.Stdio, tls.Tls } fails { Stop } {
-    let config = red_sync.Config { port: o.port, public: o.public, origins: o.origin.clone() }
+fn run(o: Options) needs { std.os.Libc, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Random, std.sys.Signals, std.sys.Stdio, tls.Tls } fails { Stop } {
+    let config = red_sync.Config { port: o.port, public: o.public, origins: o.origin.clone(), proxy: (o.proxy ?? "").clone(), limits: red_sync.Limits { per_address: o.per_address } }
     match (o.cert, o.key) {
         (.Some(cert), .Some(key)) => {
             config.cert = std.sys.Fs.read(cert) catch { _ => fail Stop { why: "can't read $cert" } }
@@ -37,6 +41,8 @@ fn run(o: Options) needs { std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, 
     }
     try { red_sync.serve<Match>(move config)? } catch {
         std.sys.IoError { path, .. } => fail Stop { why: "can't listen on $path: is the port in use?" },
+        std.Malformed { .. } => fail Stop { why: "--proxy needs an address, such as 127.0.0.1" },
+        tls.ServerConfigError.BadChain { fault: .CaAsLeaf, .. } => fail Stop { why: "the certificate is an authority's (CA:TRUE): use one made for a server" },
         _ => fail Stop { why: "the certificate or the key isn't valid, or they don't go together" },
     }
 }
@@ -44,7 +50,7 @@ fn run(o: Options) needs { std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, 
 fn main() -> u8 needs { std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Random, std.sys.Signals, std.sys.Stdio } {
     try {
         let options = cli.parse<Options>(std.os.args())?
-        provide { tls.awslc.Sys, tls.awslc.Live } { run(options)? }
+        provide { tls.awslc.Sys, tls.awslc.Live, std.os.Libc } { run(options)? }
         0
     } catch {
         Stop { why } => { std.sys.Stdio.eprintln("red-frog: $why"); 1 },

@@ -6,7 +6,7 @@
 <meta name="description" content="Hunt frogs with your friends in the same pond. The most points after 90 seconds wins.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#247c82">
-<!-- The match server. Empty means this same host, on port 9443. -->
+<!-- The match server, such as /play or wss://example.com/play. Empty means this same host, on port 9443. -->
 <meta name="red-sync" content="">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
@@ -30,7 +30,7 @@
       <button id="create" type="submit" class="main">Create a room</button>
       <label for="code">Or join with a code</label>
       <div class="pair">
-        <input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD" enterkeyhint="go">
+        <input id="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDEF" enterkeyhint="go">
         <button id="join" type="submit">Join</button>
       </div>
       <p id="problem" role="alert"></p>

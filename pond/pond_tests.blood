@@ -147,6 +147,27 @@ test "who leaves disappears, and who is cut stays" {
     assert !p.hunters[1].here && p.hunters[2].here && !p.hunters[2].online
 }
 
+test "who presses nothing for five minutes has to go" {
+    let p = with(3)
+    for n in 0..8999u64 {
+        press(mut p, 0, p.hunters[0].ack + 1, if n == 4000 { LEFT } else { STILL })
+        press(mut p, 1, p.hunters[1].ack + 1, STILL)
+        // Starting a match is playing too. The third one sends nothing at all.
+        if n == 4000 { p.input(1, [2]) }
+        p.tick()
+    }
+    assert !p.away(0) && !p.away(1) && !p.away(2)
+    p.tick()
+    assert !p.away(0) && !p.away(1) && p.away(2)
+    for _ in 0..4001 { p.tick() }
+    assert p.away(0) && p.away(1)
+    p.leave(0)
+    assert !p.away(0) && !p.away(SEATS)
+    p.join(0, "Cleo")
+    p.tick()
+    assert !p.away(0)
+}
+
 test "the page reads what the server writes" {
     let p = with(3)
     p.input(0, [2])

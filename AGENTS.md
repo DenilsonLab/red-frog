@@ -10,7 +10,8 @@ Frog Hunt, a multiplayer 2D game in [Blood](https://github.com/anomalyco/blood) 
 | `client/` | Prediction and drawing, compiled to WebAssembly |
 | `server/` | The options, and the link with red-sync |
 | `web/` | The page. `red-sync.js` is a copy of the one in red-sync |
-| `tests/` | `e2e.mjs`, a match in real browsers, and `load.mjs`, full rooms |
+| `deploy/` | nginx, the firewall and systemd, for the internet |
+| `tests/` | `e2e.mjs`, a match in real browsers; `deploy.mjs`, a match through nginx; `load.mjs`, full rooms |
 | `docs/`, `skills/` | The guide for people, and the skill for agents |
 | `out/` | What `./build.sh` makes. Not in git |
 
@@ -23,7 +24,7 @@ blood test pond/ client/
 NODE_PATH=$(npm root -g) node tests/e2e.mjs
 ```
 
-The last one takes about two minutes, and needs red-https built in `../red-https` and Playwright. Run it when you touch `server/`, `web/`, `client/` or the bytes of `pond/wire.blood`. It has a known fault at the end of the match: see "Test" in the skill.
+The last one takes about two minutes, and needs red-https built in `../red-https` and Playwright. Run it when you touch `server/`, `web/`, `client/` or the bytes of `pond/wire.blood`. When you touch `deploy/`, the options or the connection, run `tests/deploy.mjs` too: it needs nginx, and root for the firewall.
 
 ## Rules
 
