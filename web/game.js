@@ -53,6 +53,8 @@ const PROBLEMS = {
   "bad-name": "Enter a name of 1 to 12 letters.",
   expired: "Your seat is gone. Join again.",
   busy: "The server is full. Try again in a while.",
+  "too-many": "Too many tries, or too many rooms. Wait a minute.",
+  idle: "You didn’t play for 5 minutes, so your seat is free.",
   lost: "The connection to the room was lost.",
   taken: "You are playing in another window.",
   offline: "Can’t reach the match server.",
@@ -67,10 +69,10 @@ const toMenu = (problem) => {
   show("menu");
 };
 
-const url = document.querySelector("meta[name=red-sync]").content
-  || `${location.protocol === "https:" ? "wss" : "ws"}://${location.hostname}:9443`;
+const url = new URL(document.querySelector("meta[name=red-sync]").content || `//${location.hostname}:9443`, location.href);
+url.protocol = url.protocol.replace("http", "ws");
 
-const net = connect(url, {
+const net = connect(url.href, {
   onWelcome({ code }) {
     // The numbers of the moves start again with each connection.
     w.hunt_reset(client);
@@ -93,7 +95,7 @@ const net = connect(url, {
     if (status === "online") say("notice", "");
     if (status === "reconnecting") say("notice", "Connection lost. Reconnecting…");
     if (status === "lost") toMenu(inRoom ? "lost" : "offline");
-    if (status === "taken") toMenu("taken");
+    if (status === "taken" || status === "idle") toMenu(status);
   },
   onRefused: toMenu,
 });
@@ -145,7 +147,7 @@ function refresh() {
 // --- Menu ---
 
 const wanted = new URLSearchParams(location.search).get("room");
-if (wanted) $("code").value = wanted.slice(0, 4).toUpperCase();
+if (wanted) $("code").value = wanted.slice(0, 6).toUpperCase();
 try { $("name").value = localStorage.getItem("name") ?? ""; } catch { /* private window */ }
 
 $("play").addEventListener("submit", (e) => {
@@ -154,7 +156,7 @@ $("play").addEventListener("submit", (e) => {
   // Enter in the code box means "join".
   const joining = e.submitter === $("join") || (document.activeElement === $("code") && code !== "");
   if (!name) { say("problem", PROBLEMS["bad-name"]); return $("name").focus(); }
-  if (joining && !/^[A-Z]{4}$/.test(code)) { say("problem", "The code has 4 letters."); return $("code").focus(); }
+  if (joining && !/^[A-Z]{6}$/.test(code)) { say("problem", "The code has 6 letters."); return $("code").focus(); }
   try { localStorage.setItem("name", name); } catch { /* private window */ }
   say("problem", "");
   for (const id of ["create", "join"]) $(id).disabled = true;

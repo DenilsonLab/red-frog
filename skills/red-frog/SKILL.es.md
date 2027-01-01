@@ -29,7 +29,7 @@ Abre <http://localhost:8000>. La página busca el servidor de partidas en su mis
 Con certificados necesitas además [red-https](https://github.com/DenilsonLab/red-https) (privado) al lado de esta carpeta, y OpenSSL:
 
 ```bash
-(cd ../red-https && blood build red_https.main --release -o out/red-https)
+(cd ../red-https && blood build red_https_cli.main --release -o out/red-https)
 ../red-https/scripts/dev-cert.sh out/cert
 out/red-frog --cert out/cert/cert.pem --key out/cert/key.pem
 # en otra terminal:
@@ -50,10 +50,14 @@ Para otros ordenadores, sigue [la guía](../../docs/GUIDE.es.md#juega-con-amigos
 
 | Opción | Qué hace |
 |---|---|
-| `--port PORT` | 9443 si no dices otro. Con otro, escribe la dirección entera en `<meta name="red-sync">` de `web/index.html`, como `wss://localhost:9500`, y en `connect-src` |
+| `--port PORT` | 9443 si no dices otro. Con otro, compila con la dirección entera, `./build.sh wss://localhost:9500`, y escríbela en `connect-src` |
 | `--cert FILE`, `--key FILE` | Cadena de certificados y clave privada, en PEM. Los dos o ninguno. Ninguno significa `ws://` |
 | `--origin URL` | Otro origen cuyas páginas pueden jugar, como `https://example.com`. Exacto, con su puerto. Se puede repetir |
+| `--per-address N` | Conexiones que puede tener una dirección a la vez: 32. También N / 4 salas abiertas, y N salas y N códigos equivocados por minuto. 0 es sin límite |
+| `--proxy ADDRESS` | El proxy que está delante, como `127.0.0.1`. Tiene que mandar `X-Forwarded-For`, y solo él puede conectarse. Sin esto, todos los que vienen por él comparten un límite |
 | `--public` | Escucha a otros ordenadores. Necesita `--cert` y `--key` |
+
+En internet, usa los archivos de `deploy/`: [la guía](../../docs/GUIDE.es.md#en-internet) tiene los pasos.
 
 Los certificados se leen una vez, al arrancar. Las salas viven en memoria: un reinicio las termina.
 
@@ -87,7 +91,8 @@ En `pond/pond.blood` si no se dice otro archivo. "Pruebas" son las de `pond/pond
 | Cómo huyen las ranas | `fear` en `Pond.hop`, `far` en `Pond.leap` | |
 | Número de ranas | `wanted` en `Pond.tick`: `6 + 2 * jugadores` | Si pasa de 22: `FROGS`, cada `[Frog; 22]` y `[Frog {}; 22]`, y `[Seen; 22]` y `[Seen {}; 22]` en `wire.blood`. Hasta 128. Pruebas: 10 y 22 |
 | Jugar a solas, para probar | `p.players() < 2` en `Pond.start` | `game.js`: los dos `all.length < 2`. Pruebas: la primera |
-| Menos jugadores | `server/main.blood`: añade `limits: red_sync.Limits { seats: 4 }` a `red_sync.Config` | `game.js`: "It holds 8" |
+| Tiempo sin jugar | `AWAY`, segundos × 30: 5 minutos | `game.js`: "5 minutes". Pruebas: 8999 y 4001 |
+| Menos jugadores | `server/main.blood`: añade `seats: 4` a `red_sync.Limits` | `game.js`: "It holds 8" |
 | Más jugadores | Lo anterior, y `SEATS`, y cada `[Hunter; 8]` y `[Hunter {}; 8]` en `pond.blood` y `wire.blood` | `game.js`: `SEATS`, `RIBBONS`. `draw.blood`: `RIBBONS` y `slot % 8`. Más ranas, o dejan de crecer. `join` pone los asientos 8 en adelante encima de los primeros: probado con 12 |
 | Color de un jugador | `RIBBONS` en `draw.blood` **y** en `game.js` | |
 | Color de ranas, agua, nenúfares | `frog`, `paint` y `lily` en `draw.blood` | La página de alrededor: las variables de `style.css` |
@@ -105,27 +110,23 @@ En `pond/pond.blood` si no se dice otro archivo. "Pruebas" son las de `pond/pond
 ## Probar
 
 ```bash
-blood test pond/ client/                               # 19 pruebas de reglas, bytes, predicción y dibujo
+blood test pond/ client/                               # 20 pruebas de reglas, bytes, predicción y dibujo
 NODE_PATH=$(npm root -g) node tests/e2e.mjs            # una partida de 90 segundos en tres navegadores
-node tests/load.mjs ws://127.0.0.1:9443 40 8           # 40 salas llenas, 8 segundos, contra un servidor en marcha
+NODE_PATH=$(npm root -g) node tests/deploy.mjs         # una partida a través de nginx, y los límites; como root, también el cortafuegos
+node tests/load.mjs ws://127.0.0.1:9443 40 8           # 40 salas llenas, 8 segundos, contra un servidor con --per-address 0
 ```
 
 `e2e.mjs` necesita `./build.sh`, red-https compilado al lado (o `RED_HTTPS=carpeta`), Playwright con Chromium, y libres los puertos 8443, 8444, 9443 y 9444. `SHOTS=carpeta` guarda imágenes: la carpeta debe existir. `load.mjs` necesita Node 22.
 
-**Fallo conocido:** `e2e.mjs` acaba a menudo con `page.tap: Timeout 30000ms` en `#throw`. Es la prueba y no el juego: toca la red justo cuando los resultados la esconden. Para ver pasar el resto, ejecuta una copia que perdone ese toque:
-
-```bash
-sed 's|page.tap("#throw")|page.tap("#throw", { timeout: 1000 }).catch(() => {})|' tests/e2e.mjs > tests/e2e-tmp.mjs
-NODE_PATH=$(npm root -g) node tests/e2e-tmp.mjs; rm tests/e2e-tmp.mjs
-```
-
-También puede fallar `somebody caught a frog`, porque sus jugadores se mueven al azar: repítela.
+Puede fallar `somebody caught a frog`, porque sus jugadores se mueven al azar: repítela.
 
 ## Errores
 
 | Lo que ves | Causa |
 |---|---|
 | "Can’t reach the match server." | `out/red-frog` no está en marcha, el navegador no confía en `ca.pem`, a `connect-src` le falta el `wss://host:puerto` exacto, o la página viene de otro host (la consola dice 403: usa `--origin`) |
+| "Can’t reach the match server.", detrás de un proxy | Sin `X-Forwarded-For` la respuesta es 400, y por encima del límite 429. 429 para todos: falta `--proxy` |
+| `the certificate is an authority's (CA:TRUE)` | Así los hace `openssl req -x509`. Usa `dev-cert.sh`, o añade `-addext basicConstraints=critical,CA:FALSE` |
 | La página se queda vacía, `data-screen="loading"` | Falta `'wasm-unsafe-eval'` en la CSP, el servidor web no envía `application/wasm`, o la página se abrió como archivo |
 | Aceptas el aviso de la página y la partida sigue sin ir | El navegador no puede saltarse el aviso para `wss://`. Confía en `ca.pem` |
 | Un cambio no se ve | Falta `./build.sh`, o el servidor es el antiguo. red-https también lee sus archivos solo al arrancar |
@@ -139,12 +140,12 @@ También puede fallar `somebody caught a frog`, porque sus jugadores se mueven a
 
 1. Escribe tus reglas en lugar de `pond/pond.blood`, con un `step` que la página pueda adelantar. Mantén los enteros y la semilla.
 2. Escribe lo que ve cada jugador en `wire.blood`, y léelo. Conserva la prueba que compara los dos, y la de bytes al azar: `input` recibe cualquier cosa.
-3. `server/main.blood` solo los une: las siete funciones de `red_sync.Game`.
+3. `server/main.blood` solo los une: las funciones de `red_sync.Game`.
 4. Conserva `move_` y `state` de `client.blood`, y cambia el dibujo y la página.
 
 ## Límites
 
-- 8 jugadores por sala, 256 salas y 1.000 conexiones, los valores de red-sync. Los nombres tienen hasta 12 caracteres.
+- 8 jugadores por sala, 256 salas y 1.000 conexiones, los valores de red-sync. Los nombres tienen hasta 12 caracteres, y los repetidos llevan un número.
 - Un jugador que se corta tiene 10 segundos para volver al mismo asiento. Recargar la página lo pierde.
 - La letra del estanque solo tiene el alfabeto latino: los demás muestran `?` sobre el jugador. La lista de puntos sí los muestra bien.
 - Nadie lo ha probado todavía en un móvil real, entre dos ordenadores ni en internet.

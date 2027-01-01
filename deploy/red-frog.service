@@ -1,0 +1,26 @@
+# The match server, behind nginx. It starts again if it ends, but its matches are lost.
+[Unit]
+Description=Frog Hunt match server
+After=network.target
+
+[Service]
+ExecStart=/opt/red-frog/red-frog --port 9443 --proxy 127.0.0.1
+Restart=always
+RestartSec=1
+LimitNOFILE=4096
+MemoryMax=512M
+DynamicUser=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

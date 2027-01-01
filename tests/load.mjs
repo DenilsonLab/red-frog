@@ -1,4 +1,5 @@
 // Full rooms against a running server: node tests/load.mjs <ws url> <rooms> <seconds>
+// They all come from one address, so start the server with --per-address 0.
 const [url = "ws://127.0.0.1:9443", rooms = "40", seconds = "10"] = process.argv.slice(2);
 const until = (ws, kind) => new Promise((ok, no) => {
   ws.addEventListener("message", function on(e) { const b = new Uint8Array(e.data); if (b[0] === kind) { ws.removeEventListener("message", on); ok(b); } });
@@ -15,7 +16,7 @@ const text = new TextEncoder();
 const bots = [];
 await Promise.all(Array.from({ length: +rooms }, async () => {
   const [host, welcome] = await enter(Uint8Array.of(1, ...text.encode("bot")));
-  const code = welcome.slice(2, 6);
+  const code = welcome.slice(2, 8);
   bots.push(host, ...(await Promise.all(Array.from({ length: 7 }, () => enter(Uint8Array.of(2, ...code, ...text.encode("bot")))))).map(([ws]) => ws));
   host.send(Uint8Array.of(4, 2));
 }));

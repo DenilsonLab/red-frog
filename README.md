@@ -32,7 +32,7 @@ Trust `out/cert/ca.pem` in your system first: browsers don't let a page skip the
 
 Without certificates: run `out/red-frog` alone, and serve `out/web` with any `http://localhost` server.
 
-For other computers, use a certificate for your domain, `--public` in both programs, and your domain in `connect-src`. The [guide](docs/GUIDE.md#play-with-friends) has every step.
+For other computers, the [guide](docs/GUIDE.md#play-with-friends) has every step: on your network, and on the internet with the files of [`deploy/`](deploy).
 
 ## How it is made
 
@@ -42,6 +42,7 @@ For other computers, use a certificate for your domain, `--public` in both progr
 | `client/` | Prediction and drawing, compiled to WebAssembly |
 | `server/` | The match server |
 | `web/` | The page |
+| `deploy/` | nginx, the firewall and systemd, to put it on the internet |
 
 Each piece is a project that you can use in others: [redraw](https://github.com/DenilsonLab/redraw) draws, [red-sync](https://github.com/DenilsonLab/red-sync) keeps the rooms together, and red-https serves the page.
 
@@ -55,4 +56,4 @@ blood test pond/ client/
 node tests/e2e.mjs
 ```
 
-The second one plays a whole match between three browsers, with a cut and hostile clients. It needs Playwright and red-https. `tests/load.mjs` fills rooms with players.
+The second one plays a whole match between three browsers, with a cut and hostile clients. It needs Playwright and red-https. `tests/deploy.mjs` tries the files of `deploy/`, and `tests/load.mjs` fills rooms with players.

@@ -1,0 +1,28 @@
+# The page, behind nginx. Restart it after changing a file or the certificate.
+[Unit]
+Description=Frog Hunt page
+After=network.target
+
+[Service]
+LoadCredential=cert.pem:/etc/red-frog/cert.pem
+LoadCredential=key.pem:/etc/red-frog/key.pem
+ExecStart=/opt/red-frog/red-https --root /opt/red-frog/web --port 8443 --cert ${CREDENTIALS_DIRECTORY}/cert.pem --key ${CREDENTIALS_DIRECTORY}/key.pem --csp "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' wss://frogs.example; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+Restart=always
+RestartSec=1
+LimitNOFILE=8192
+MemoryMax=1G
+DynamicUser=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

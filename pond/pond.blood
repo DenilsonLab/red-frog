@@ -20,6 +20,9 @@ pub const MATCH: u64 = 90 * 30
 /// Before this, the results can't be skipped.
 priv const ENJOY: u64 = 2 * 30
 
+/// Who presses nothing for this long loses the seat: 5 minutes.
+pub const AWAY: u64 = 5 * 60 * 30
+
 /// The bits of a move.
 pub const LEFT: u8 = 1
 pub const RIGHT: u8 = 2
@@ -122,6 +125,8 @@ pub struct Hunter {
     priv seqs: [u16; 4] = [0; 4],
     priv queued: u64 = 0,
     priv saved: u64 = 0,
+    /// Steps since the last time they pressed something.
+    priv still: u64 = 0,
 }
 
 pub fn Hunter.name(h: Hunter) -> str { std.text.from_utf8_slice(h.letters[0..std.num.min(h.size, 48)]) ?? "" }
@@ -217,7 +222,10 @@ pub fn Pond.leave(mut p: Pond, slot: u64) { if slot < SEATS { p.hunters[slot] = 
 /// Anything else is ignored.
 pub fn Pond.input(mut p: Pond, slot: u64, data: [u8]) {
     if slot >= SEATS || !p.hunters[slot].here { return }
-    if data.len == 1 && data[0] == 2 { p.start() }
+    if data.len == 1 && data[0] == 2 {
+        p.hunters[slot].still = 0
+        p.start()
+    }
     if data.len == 4 && data[0] == 1 {
         let q = p.hunters[slot].queued
         if q >= SAVED { return }
@@ -226,6 +234,9 @@ pub fn Pond.input(mut p: Pond, slot: u64, data: [u8]) {
         p.hunters[slot].queued = q + 1
     }
 }
+
+/// Whether the hunter of `slot` has to leave the seat to somebody who plays.
+pub fn Pond.away(p: Pond, slot: u64) -> bool { slot < SEATS && p.hunters[slot].here && p.hunters[slot].still >= AWAY }
 
 priv fn Pond.start(mut p: Pond) {
     if p.phase == PLAYING || p.players() < 2 || (p.phase == RESULTS && p.left < ENJOY) { return }
@@ -253,10 +264,12 @@ priv fn Pond.hunt(mut p: Pond, slot: u64) {
     if !p.hunters[slot].here { return }
     let h = p.hunters[slot]
     h.saved = std.num.min(h.saved + 1, SAVED)
+    h.still = std.num.min(h.still + 1, AWAY)
     let used: u64 = 0
     while used < h.queued && h.saved > 0 {
         h.saved -= 1
         h.ack = h.seqs[used]
+        if h.moves[used] != 0 { h.still = 0 }
         let lands = h.body.step(h.moves[used])
         used += 1
         if lands { h.score += p.catches(h.body) }

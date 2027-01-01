@@ -1,0 +1,12 @@
+# About 64 connections at most from each address to the web ports. nginx only counts a connection once
+# it asks for something, so without this, one computer can fill it with silent ones.
+# Load it with: nft -f limits.nft
+table inet red_frog
+delete table inet red_frog
+table inet red_frog {
+    set visitors { type ipv4_addr; size 65535; flags dynamic; }
+    chain arrivals {
+        type filter hook input priority filter; policy accept;
+        tcp dport { 80, 443 } ct state new add @visitors { ip saddr ct count over 64 } reject with tcp reset
+    }
+}

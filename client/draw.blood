@@ -8,7 +8,7 @@ priv const WHITE: u32 = 0xfff2fbfd
 
 priv fn c(r: u32, g: u32, b: u32) -> u32 { redraw.rgb(r, g, b) }
 
-/// The ribbon of the hat of each seat. `web/style.css` has the same ones.
+/// The ribbon of the hat of each seat. `web/game.js` has the same ones.
 priv const RIBBONS: [[u32; 3]; 8] = [[214, 62, 62], [44, 92, 196], [240, 240, 232], [126, 62, 168], [240, 130, 30], [24, 24, 32], [236, 104, 168], [20, 140, 120]]
 
 priv fn ribbon(slot: u64) -> u32 { let r = RIBBONS[slot % 8]; c(r[0], r[1], r[2]) }
