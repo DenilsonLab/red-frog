@@ -26,14 +26,20 @@ Each thing has a limited number of tries to find its place, so making a map alwa
 
 A bad map would spoil a match, so a test looks for traps: a place without a way out, a frog that no net reaches, a player who starts inside of something. It went through 320,000 maps without finding one. We also broke the generator on purpose, to see that the test notices.
 
+## Sounds without files
+
+`web/sound.js` makes every sound in the browser, from waves and noise. The rules say what happened, such as a throw or a catch, and the page plays it. Your own throw sounds at once, without waiting for the server.
+
 ## Points that nobody can forge
 
-- A page sends which buttons are pressed, and nothing else. The server moves the hunters, decides what each net catches, and counts. No message says "I have 10 points".
+- A page sends which buttons are pressed, which way the net aims and which step of the pond it is showing, and nothing else. The server moves the hunters, decides what each net catches, and counts. No message says "I have 10 points".
 - The number of the map says nothing about where the next frog will come out: they come from two different halves of the seed.
+- What you see is a moment late, because it crosses the internet, and frogs run. So the server remembers the last steps, and a net takes what its hunter saw under it. It looks back 400 milliseconds at most: a page that lies about the moment can choose among those, and can't invent a frog.
+- A net takes one second to be ready, and the server counts it. We sent it twice the moves, and moves in bursts, for 20 seconds: no seat threw more than 20 nets.
 - In `tests/e2e.mjs`, a player called Eve sends made-up states and points through her real connection during a whole match. She ends with 0.
 - The table is only there during the match, and nothing is stored.
 
-What remains open, as in any game, is a program that presses the buttons well for somebody. It would still have to play by the rules.
+What remains open, as in any game, is a program that presses the buttons well for somebody. It would still have to play by the rules. In 40 simulated matches, one that walks at random and never stops throwing got 4 points per match, and one that aims got 25.
 
 ## What Blood brings
 
@@ -63,7 +69,7 @@ This game could be written in any of them, and Rust comes closest. What Blood do
 
 | | |
 |---|---|
-| Rules, maps and drawing for the browser | 219 KB, 73 compressed |
+| Rules, maps and drawing for the browser | 225 KB, 73 compressed |
 | To draw a frame with 8 hunters | 0.5 ms. A screen of 60 Hz gives 16 |
 | To make a map and paint it | 12 ms, once for each match |
 | The match server, with nobody playing | 3.5 MB of memory |

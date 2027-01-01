@@ -78,6 +78,7 @@ Certificates are read once, at the start. Rooms live in memory: a restart ends t
 | Functions that the page calls | `client/web.blood`, all named `hunt_*` |
 | Options, and the link with red-sync | `server/main.blood` |
 | Screens, keys, touch, texts | `web/game.js`, `web/index.html`, `web/style.css` |
+| Sounds | `web/sound.js`. What happened comes from `Client.heard`, one bit each: the list `NEWS` in `game.js` has the same order |
 | Connection, and coming back after a cut | `web/red-sync.js`, a copy of `js/red-sync.js` of red-sync. Don't edit it here |
 
 Distances are integers in 1/16 of a pixel (`UNIT`), and times are steps, 30 per second. Don't use floats, a clock or other randomness in `pond/`: both sides must get the same result.
@@ -94,8 +95,9 @@ In `pond/pond.blood` unless another file is named. "Tests" are the ones in `pond
 | Speed of hunters | `SPEED`, per step. 40 is 75 pixels per second. `RUN` on planks and `WADE` among reeds | |
 | Things in the way | `Map.scatter` in `map.blood`: `wanted`, and the list of `turn` | Keep the gap of 2 in `m.clear`: with it there is always a path. Run the test of the maps with `--seeds 0:2000` |
 | A new shape of water | `Map.dig`: another number for `shape`, and its planks in `Map.build` | `dice.roll(6)` in `Map.new`. The same test |
-| Recharge of the net | `RELOAD`, up to 255 | `game.js`: `(cool * 100) / 30`. Tests: 3 throws |
-| Size of the net | `NET` | |
+| Recharge of the net | `RELOAD`, up to 255 | `game.js`: `(cool * 100) / 30`. Tests: 3, 10 and 30 throws |
+| Size of the net | `NET`, the one that is drawn, and `CATCH`, the one that counts | |
+| How late a page can be and still catch what it saw | `BACK`, in steps, up to 15 | Tests: 22 steps ago is too long |
 | How frogs flee | `fear` in `Pond.hop`, `far` in `Pond.leap` | |
 | Number of frogs | `wanted` in `Pond.tick`: `6 + 2 * players` | If it goes over 22: `FROGS`, every `[Frog; 22]` and `[Frog {}; 22]`, and `[Seen; 22]` and `[Seen {}; 22]` in `wire.blood`. Up to 128. Tests: 10 and 22 |
 | Play alone, to try things | `p.players() < 2` in `Pond.start` | `game.js`: `disabled = all.length < 2`. Tests: the first one |
@@ -120,7 +122,7 @@ In `pond/pond.blood` unless another file is named. "Tests" are the ones in `pond
 ## Test
 
 ```bash
-blood test pond/ client/ --release                     # 36 tests of rules, names, bytes, prediction and drawing
+blood test pond/ client/ --release                     # 42 tests of rules, names, bytes, prediction and drawing
 NODE_PATH=$(npm root -g) node tests/rooms.mjs          # links, leaving, the host, strangers, names and two thumbs
 NODE_PATH=$(npm root -g) node tests/e2e.mjs            # a 90-second match in four browsers, one of them cheating
 NODE_PATH=$(npm root -g) node tests/deploy.mjs         # a match through nginx, and the limits; as root, the firewall too

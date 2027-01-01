@@ -18,6 +18,7 @@ stamp() { # file, and who asks for it
 }
 stamp hunt.wasm game.js
 stamp red-sync.js game.js
+stamp sound.js game.js
 stamp jersey.woff2 style.css
 stamp style.css index.html
 stamp game.js index.html

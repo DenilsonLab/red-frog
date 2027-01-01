@@ -1,6 +1,7 @@
 // The page: keys and fingers to moves, and the drawing to the screen. The rules, the prediction
 // and every pixel of the pond come from Blood, in hunt.wasm.
 import { connect } from "./red-sync.js";
+import { mute, play, quiet as muted, wake } from "./sound.js";
 
 const $ = (id) => document.getElementById(id);
 const W = 480, H = 270, STEP = 1000 / 30, STATE = 1000 / 15, SEATS = 8;
@@ -51,7 +52,46 @@ function dress() {
 
 // --- Screens ---
 
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
 let inRoom = false, stateAt = 0;
+// --- Sound ---
+
+for (const when of ["pointerup", "keydown", "click"]) addEventListener(when, wake);
+function hush(yes) {
+  mute(yes);
+  $("sound").setAttribute("aria-pressed", yes);
+  $("sound").title = yes ? "Sound on (M)" : "Mute (M)";
+}
+hush(muted());
+$("sound").addEventListener("click", () => { hush(!muted()); play("press"); });
+addEventListener("keydown", (e) => {
+  if (e.code === "KeyM" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest("input")) hush(!muted());
+});
+addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.id !== "sound") play("press");
+  // The space bar is for the net, and not for the last button that the mouse touched.
+  if (inRoom && e.detail > 0 && document.body.dataset.screen !== "results") $("pond").focus();
+});
+$("frog").addEventListener("pointerdown", () => {
+  wake();
+  play("croak");
+  if (!calm.matches) $("frog").animate([{ translate: "-50% 0" }, { translate: "-50% -34px", offset: .4 }, { translate: "-50% 0" }], { duration: 420, easing: "ease-out" });
+});
+
+// What `hunt_heard` says, in the order of its bits.
+const NEWS = ["throw", "land", "catch", "gold", "other", "plop", "whirl", "ready"];
+function listen() {
+  const news = w.hunt_heard(client);
+  if (!inRoom || !news) return;
+  NEWS.forEach((name, i) => { if (news >> i & 1) play(name); });
+  const gold = news & 8;
+  if (news & 4 || gold) navigator.vibrate?.(gold ? [20, 40, 30] : 25);
+  if (gold && !calm.matches) $("pond").animate([{ translate: "0 0" }, { translate: "3px -2px" }, { translate: "-2px 2px" }, { translate: "0 0" }], { duration: 160 });
+  if (news & 128 && !calm.matches) $("throw").animate([{ transform: "scale(1.1)" }, { transform: "none" }], { duration: 180, easing: "ease-out" });
+}
+
 const show = (screen) => { if (document.body.dataset.screen !== screen) document.body.dataset.screen = screen; };
 const say = (id, words) => { if ($(id).textContent !== words) $(id).textContent = words; };
 
@@ -131,7 +171,6 @@ const players = () => [...Array(SEATS).keys()].filter((i) => w.hunt_seat(client,
 
 // --- The sign ---
 
-const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const make = ({ i, name, you }) => {
   const li = document.createElement("li"), head = document.createElement("canvas"), who = document.createElement("span");
   li.dataset.seat = i;
@@ -170,6 +209,20 @@ function table(list, all, points) {
   }
 }
 
+// The sounds of the room: who comes and goes, the last seconds, the start and the end.
+let crowd = 0, second = 0;
+function tell(phase, before, seconds, all) {
+  const was = { lobby: WAITING, playing: PLAYING, results: RESULTS }[before];
+  if (was !== undefined) {
+    if (all.length !== crowd) play(all.length > crowd ? "come" : "gone");
+    if (phase === PLAYING && was !== PLAYING) play("go");
+    if (phase === RESULTS && was === PLAYING) play(all.some((p) => p.you && p.score > 0 && all.every((q) => q.score <= p.score)) ? "win" : "end");
+    if (seconds !== second && seconds > 0 && seconds <= (phase === PLAYING ? 10 : 3)) play("tick");
+  }
+  crowd = all.length;
+  second = seconds;
+}
+
 // The page only changes when something in it does.
 let shown = "";
 function refresh() {
@@ -189,7 +242,7 @@ function refresh() {
     if (phase === RESULTS) $("scores").replaceChildren(); else table($("scores"), order, phase === PLAYING);
     $("start").disabled = all.length < 2;
     $("start").hidden = $("again").hidden = open || !host?.you;
-    say("wait", open ? (all.length < 2 ? "Looking for another player. Catch frogs while you wait, or share the link." : "The match is about to start.")
+    say("wait", open ? (all.length < 2 ? "Looking for another player. Practice while you wait, or share the link." : "The match is about to start.")
       : all.length < 2 ? "Waiting for one more player. Share the link."
       : host?.you ? `${all.length} players. Ready to start.` : `Waiting for ${host?.name} to start.`);
     if (phase === RESULTS) {
@@ -204,6 +257,7 @@ function refresh() {
       : open ? `Next match in ${Math.max(Math.ceil((NEXT - w.hunt_left(client)) / 30), 0)}` : host?.you ? "" : `Waiting for ${host?.name} to play again.`);
   }
   const before = document.body.dataset.screen;
+  tell(phase, before, seconds, all);
   show(["lobby", "playing", "results"][phase]);
   if (phase === RESULTS && before !== "results") $("results").focus();
   if (phase === PLAYING && before !== "playing") $("pond").focus();
@@ -265,8 +319,19 @@ let held = 0, tapped = 0, stick = 0;
 // The fingers: one that walks, and one for the net.
 let walker = null, thumb = null;
 function rest() { walker = null; stick = 0; $("stick").style.translate = $("stick").firstElementChild.style.translate = ""; $("stick").classList.remove("on"); }
-function release() { held = tapped = 0; thumb = null; $("throw").classList.remove("on"); rest(); }
+function release() { held = tapped = 0; clicking = false; mouse = null; thumb = null; $("throw").classList.remove("on"); rest(); }
 
+// The mouse: where it is over the pond, if it aims. The last one that throws, mouse or space bar,
+// says how the net goes.
+let mouse = null, clicking = false;
+const AHEAD = 255;
+function pointed() {
+  if (!mouse) return AHEAD;
+  const r = $("pond").getBoundingClientRect();
+  const x = (mouse.x - r.left) / r.width * W - w.hunt_x(client), y = (mouse.y - r.top) / r.height * H - w.hunt_y(client);
+  return Math.hypot(x, y) < 3 ? AHEAD : (Math.round(Math.atan2(y, x) / (Math.PI / 32)) + 64) % 64;
+}
+const inPond = (e) => inRoom && e.pointerType === "mouse" && document.body.dataset.screen !== "results";
 addEventListener("keydown", (e) => {
   const bit = KEYS[e.code];
   if (!bit || !inRoom || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -275,6 +340,7 @@ addEventListener("keydown", (e) => {
   e.preventDefault();
   held |= bit;
   if (!e.repeat) tapped |= bit;
+  if (bit === THROW) mouse = null;
 });
 addEventListener("keyup", (e) => { held &= ~(KEYS[e.code] ?? 0); });
 addEventListener("blur", release);
@@ -318,6 +384,19 @@ for (const end of ["pointerup", "pointercancel"]) stage.addEventListener(end, (e
   if (walker?.id === e.pointerId) rest();
   if (thumb === e.pointerId) { thumb = null; $("throw").classList.remove("on"); }
 });
+// Anywhere on the screen, because next to an edge the net also goes out of the pond.
+stage.addEventListener("pointermove", (e) => { if (inPond(e)) mouse = { x: e.clientX, y: e.clientY }; });
+stage.addEventListener("pointerleave", () => { if (!clicking) mouse = null; });
+stage.addEventListener("pointerdown", (e) => {
+  if (!inPond(e) || e.button !== 0 || e.target.closest("button, #sign")) return;
+  e.preventDefault();
+  $("pond").focus();
+  stage.setPointerCapture(e.pointerId);
+  mouse = { x: e.clientX, y: e.clientY };
+  clicking = true;
+  tapped |= THROW;
+});
+for (const end of ["pointerup", "pointercancel"]) stage.addEventListener(end, (e) => { if (e.pointerType === "mouse") clicking = false; });
 addEventListener("contextmenu", (e) => { if (e.target.closest("#stage") && inRoom) e.preventDefault(); });
 
 // --- Each frame ---
@@ -325,13 +404,17 @@ addEventListener("contextmenu", (e) => { if (e.target.closest("#stage") && inRoo
 $("pond").getContext("2d", { alpha: false });
 let last = performance.now(), late = 0, ready = -1;
 
+// How far the frogs are between the last two states, from 0 to 256.
+const between = (now) => Math.min(256, Math.max(0, ((now - stateAt) / (inRoom ? STATE : STEP)) * 256));
+
 const step = () => {
   if (!inRoom) { w.hunt_quiet_step(quiet, client); stateAt = last; return; }
-  const keys = held | tapped | (thumb !== null ? THROW : 0);
+  const keys = held | tapped | (thumb !== null || clicking ? THROW : 0);
   const buttons = stick ? stick | (keys & THROW) : keys;
   tapped = 0;
-  const n = w.hunt_move(client, buttons);
-  net.send(Uint8Array.of(1, n & 255, n >> 8, buttons));
+  const target = pointed();
+  const n = w.hunt_move(client, buttons, target);
+  net.send(Uint8Array.of(1, n & 255, n >> 8, buttons, w.hunt_seen(client, between(last)), target));
   const cool = w.hunt_cool(client);
   if (cool !== ready) { ready = cool; $("throw").style.setProperty("--ready", `${100 - (cool * 100) / 30}%`); }
 };
@@ -353,9 +436,9 @@ const draw = (now) => {
   // Reading below, there is no pond to draw.
   if (!inRoom && scrollY > innerHeight) return;
   dress();
-  const every = inRoom ? STATE : STEP;
-  w.hunt_draw(client, px, W * H, back, W * H, Math.min(256, Math.max(0, ((now - stateAt) / every) * 256)), (late / STEP) * 256, ms);
+  w.hunt_draw(client, px, W * H, back, W * H, between(now), (late / STEP) * 256, ms);
   put($("pond"), px, W, H);
+  listen();
 };
 
 // --- How it was made ---

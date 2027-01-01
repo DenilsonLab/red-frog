@@ -11,20 +11,24 @@ Escribe tu nombre, de hasta 12 letras. Después:
 - **Play with anyone** (jugar con cualquiera) te lleva a una sala con otras personas. Con dos jugadores la partida empieza sola en 10 segundos, y la siguiente, 12 segundos después de cada final. Si no hay nadie, espera, o manda el enlace de **Copy link** (copiar enlace).
 - **Create a room for friends** (crear una sala para amigos) hace una sala que solo encuentra quien tenga su enlace o sus 6 letras. Quien abre el enlace solo tiene que escribir un nombre y elegir **Join room** (entrar en la sala). Tú eres el anfitrión: con dos jugadores o más, solo tú puedes elegir **Start** (empezar). Si te vas, el anfitrión es quien lleve más tiempo dentro.
 
-Antes de una partida puedes pasear y probar la red. **Leave** (salir) te saca en cualquier momento: durante una partida púlsalo dos veces, y pierdes tus puntos.
+Antes de una partida puedes pasear y probar la red. Es un calentamiento (**Warm-up**): puedes atrapar ranas, pero los puntos empiezan con la partida. **Leave** (salir) te saca en cualquier momento: durante una partida púlsalo dos veces, y pierdes tus puntos.
 
 No se admiten nombres con palabrotas en inglés, tampoco escritas con números, espacios o letras repetidas. Ninguna lista las tiene todas.
 
 | | Ordenador | Móvil |
 |---|---|---|
 | Moverte | Flechas, o W A S D | Pon un dedo en cualquier punto de la mitad izquierda y deslízalo, en cualquier dirección |
-| Lanzar la red | Barra espaciadora | Toca cualquier punto de la mitad derecha |
+| Lanzar la red | Barra espaciadora, o apunta y haz clic con el ratón | Toca cualquier punto de la mitad derecha |
 
-La red cae delante de ti, donde está el círculo de puntos, y tarda un segundo en estar lista otra vez. El círculo vuelve a salir cuando lo está.
+La red cae delante de ti, donde está el círculo de puntos, y tarda un segundo en estar lista otra vez. El círculo vuelve a salir cuando lo está. Con el ratón, el círculo gira a tu alrededor hacia el puntero, mientras caminas hacia cualquier otro lado. La red llega igual de lejos.
+
+Puedes mantener pulsado el botón para lanzar una vez por segundo, y nadie puede lanzar más rápido: el servidor cuenta ese segundo. Apuntar da muchos más puntos que lanzar sin parar.
+
+El botón de arriba a la derecha, o la tecla M, quita el sonido, y tu navegador lo recuerda.
 
 - Una rana roja vale 1 punto. Una dorada vale 3, y es más rápida y te ve desde más lejos.
 - Las ranas saltan cuando te acercas, y después descansan un momento. Ese es el momento de lanzar.
-- Una red puede atrapar varias ranas.
+- Una red puede atrapar varias ranas. Basta con medio cuerpo debajo, y cuenta lo que viste cuando cayó, también con una conexión lenta.
 - Las rocas, los troncos, los arbustos y los faroles cortan el paso: rodéalos. Las ranas pueden subirse a ellos, y tu red llega hasta allí.
 - Sobre las tablas corres, y entre los juncos vas despacio.
 - Si hay dos remolinos, uno te lleva al otro. Para usarlo otra vez, sal antes de él.

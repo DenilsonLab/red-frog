@@ -78,6 +78,7 @@ Los certificados se leen una vez, al arrancar. Las salas viven en memoria: un re
 | Funciones que llama la página | `client/web.blood`, todas `hunt_*` |
 | Opciones, y la unión con red-sync | `server/main.blood` |
 | Pantallas, teclas, dedos, textos | `web/game.js`, `web/index.html`, `web/style.css` |
+| Sonidos | `web/sound.js`. Lo que ha pasado viene de `Client.heard`, un bit cada cosa: la lista `NEWS` de `game.js` tiene el mismo orden |
 | La conexión, y volver tras un corte | `web/red-sync.js`, copia de `js/red-sync.js` de red-sync. No lo edites aquí |
 
 Las distancias son enteros en 1/16 de píxel (`UNIT`), y los tiempos son pasos, 30 por segundo. No uses decimales, el reloj ni otro azar en `pond/`: los dos lados deben obtener lo mismo.
@@ -94,8 +95,9 @@ En `pond/pond.blood` si no se dice otro archivo. "Pruebas" son las de `pond/pond
 | Velocidad de los cazadores | `SPEED`, por paso. 40 son 75 píxeles por segundo. `RUN` sobre las tablas y `WADE` entre los juncos | |
 | Obstáculos | `Map.scatter` en `map.blood`: `wanted`, y la lista de `turn` | Conserva el hueco de 2 en `m.clear`: con él siempre hay un camino. Ejecuta la prueba de los mapas con `--seeds 0:2000` |
 | Otra forma del agua | `Map.dig`: otro número para `shape`, y sus tablas en `Map.build` | `dice.roll(6)` en `Map.new`. La misma prueba |
-| Recarga de la red | `RELOAD`, hasta 255 | `game.js`: `(cool * 100) / 30`. Pruebas: 3 lanzamientos |
-| Tamaño de la red | `NET` | |
+| Recarga de la red | `RELOAD`, hasta 255 | `game.js`: `(cool * 100) / 30`. Pruebas: 3, 10 y 30 lanzamientos |
+| Tamaño de la red | `NET`, la que se dibuja, y `CATCH`, la que cuenta | |
+| Cuánto retraso puede tener una página y atrapar lo que vio | `BACK`, en pasos, hasta 15 | Pruebas: 22 pasos atrás es demasiado |
 | Cómo huyen las ranas | `fear` en `Pond.hop`, `far` en `Pond.leap` | |
 | Número de ranas | `wanted` en `Pond.tick`: `6 + 2 * jugadores` | Si pasa de 22: `FROGS`, cada `[Frog; 22]` y `[Frog {}; 22]`, y `[Seen; 22]` y `[Seen {}; 22]` en `wire.blood`. Hasta 128. Pruebas: 10 y 22 |
 | Jugar a solas, para probar | `p.players() < 2` en `Pond.start` | `game.js`: `disabled = all.length < 2`. Pruebas: la primera |
@@ -120,7 +122,7 @@ En `pond/pond.blood` si no se dice otro archivo. "Pruebas" son las de `pond/pond
 ## Probar
 
 ```bash
-blood test pond/ client/ --release                     # 36 pruebas de reglas, nombres, bytes, predicción y dibujo
+blood test pond/ client/ --release                     # 42 pruebas de reglas, nombres, bytes, predicción y dibujo
 NODE_PATH=$(npm root -g) node tests/rooms.mjs          # enlaces, salir, el anfitrión, desconocidos, nombres y dos pulgares
 NODE_PATH=$(npm root -g) node tests/e2e.mjs            # una partida de 90 segundos en cuatro navegadores, uno de ellos haciendo trampas
 NODE_PATH=$(npm root -g) node tests/deploy.mjs         # una partida a través de nginx, y los límites; como root, también el cortafuegos

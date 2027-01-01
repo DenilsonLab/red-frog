@@ -15,6 +15,8 @@ pub struct View {
     /// Who starts the matches, or a room for anybody, where they start by themselves.
     pub host: u64 = 0,
     pub open: bool = false,
+    /// The last byte of the step of the pond that this is.
+    pub step: u8 = 0,
     pub hunters: [Hunter; 8] = [Hunter {}; 8],
     pub frogs: [Seen; 22] = [Seen {}; 22],
 }
@@ -39,6 +41,7 @@ pub fn Pond.write(p: Pond, you: u64, mut out: std.bytes.Bytes) {
     out.push_byte(you.to_u8())
     out.push_u16_le(p.hunters[you].ack)
     out.push_byte(p.host.to_u8() | (if p.open { 128 } else { 0 }))
+    out.push_byte((p.steps & 255).to_u8())
     out.push_byte(p.players().to_u8())
     for i in 0..SEATS {
         let h = p.hunters[i]
@@ -88,6 +91,7 @@ pub fn View.read(b: [u8]) -> Option<View> {
     v.host = host & 127
     v.open = host >= 128
     if v.you >= SEATS || v.host >= SEATS || v.phase > RESULTS || v.look >= LOOKS { return .None }
+    v.step = r.byte(b).to_u8()
     let count = r.byte(b)
     for _ in 0..count {
         let who = r.byte(b)

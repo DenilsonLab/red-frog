@@ -10,6 +10,19 @@ priv const KEPT: u64 = 64
 priv const POINTS: u32 = 0
 priv const SPLASH: u32 = 1
 priv const CONFETTI: u32 = 2
+/// Out of a match: a frog was caught, and there are no points for it.
+priv const CAUGHT: u32 = 3
+priv const SPARKS: u32 = 4
+
+/// What happened since the page last asked, one bit each, for its sounds.
+pub const THREW: u32 = 1
+pub const LANDED: u32 = 2
+pub const TOOK: u32 = 4
+pub const TOOK_GOLD: u32 = 8
+pub const LOST: u32 = 16
+pub const PLOP: u32 = 32
+pub const SPUN: u32 = 64
+pub const READY: u32 = 128
 
 /// Something that is seen for a moment: points that go up, a splash, or paper that falls.
 @repr(C) @derive(Copy)
@@ -35,6 +48,7 @@ pub struct Client {
     pub last: pond.Body,
     pub seq: u16,
     priv moves: [u8; 64],
+    priv aims: [u8; 64],
     /// How far from `body` it is drawn, after a correction. It fades away.
     priv off_x: i64,
     priv off_y: i64,
@@ -51,14 +65,15 @@ pub struct Client {
     priv down: [u32; 22],
     /// Who walked between the last two states.
     priv walks: [bool; 8],
+    priv news: u32,
 }
 
 pub fn Client.new() -> Client {
     let body = pond.Body.at(0, 0)
     Client {
-        ready: false, map: pond.Map.plain(0), old: pond.View {}, new: pond.View {}, body, last: body, seq: 0, moves: [0; 64],
+        ready: false, map: pond.Map.plain(0), old: pond.View {}, new: pond.View {}, body, last: body, seq: 0, moves: [0; 64], aims: [255; 64],
         off_x: 0, off_y: 0, pops: [Pop {}; 32], pop: 0, clock: 0,
-        opened: 0, turned: 10_000, full: [0; 8], gold: [false; 8], down: [10_000; 22], walks: [false; 8],
+        opened: 0, turned: 10_000, full: [0; 8], gold: [false; 8], down: [10_000; 22], walks: [false; 8], news: 0,
     }
 }
 
@@ -67,18 +82,34 @@ pub fn Client.burst(mut c: Client, kind: u32, points: u64, x: i64, y: i64) {
     c.pop = (c.pop + 1) % 32
 }
 
+/// What happened since the last call.
+pub fn Client.heard(mut c: Client) -> u32 {
+    let news = c.news
+    c.news = 0
+    news
+}
+
+/// Somebody took a frog.
+priv fn Client.took(mut c: Client, who: u64, mine: bool, gold: bool, x: i64, y: i64) {
+    c.news |= if !mine { LOST } else if gold { TOOK_GOLD } else { TOOK }
+    c.burst(SPARKS, if gold { 9 } else { who }, x, y)
+}
+
 /// What happened between two states: the page only gets how things are.
 priv fn Client.notice(mut c: Client, v: pond.View) {
     for i in 0..pond.SEATS {
         let (a, b) = (c.new.hunters[i], v.hunters[i])
         c.walks[i] = a.here && b.here && (a.body.x != b.body.x || a.body.y != b.body.y)
-        if a.here && b.here && b.score > a.score { c.burst(POINTS, b.score - a.score, b.body.nx, b.body.ny) }
+        if a.here && b.here && b.score > a.score {
+            c.took(i, i == v.you, b.score - a.score >= 3, b.body.nx, b.body.ny)
+            c.burst(POINTS, b.score - a.score, b.body.nx, b.body.ny)
+        }
     }
     for i in 0..pond.FROGS {
         let (a, b) = (c.new.frogs[i], v.frogs[i])
         if a.here && b.here && a.height > 0 && b.height == 0 {
             c.down[i] = 0
-            if floor(c.map, b.x / pond.UNIT, b.y / pond.UNIT) == .Water { c.burst(SPLASH, 0, b.x, b.y) }
+            if floor(c.map, b.x / pond.UNIT, b.y / pond.UNIT) == .Water { c.burst(SPLASH, 0, b.x, b.y); c.news |= PLOP }
         }
         if !a.here || b.here { continue }
         c.burst(SPLASH, 0, a.x, a.y)
@@ -93,6 +124,10 @@ priv fn Client.notice(mut c: Client, v: pond.View) {
         if who < pond.SEATS {
             c.gold[who] = a.gold || (c.full[who] > 800 && c.gold[who])
             c.full[who] = 900
+            if v.phase != pond.PLAYING && c.new.phase != pond.PLAYING {
+                c.took(who, who == v.you, a.gold, a.x, a.y)
+                c.burst(CAUGHT, 0, a.x, a.y)
+            }
         }
     }
 }
@@ -105,14 +140,25 @@ pub fn Client.best(c: Client) -> u64 {
 }
 
 /// Moves one step without waiting for anybody. Returns the number of the move, for the server.
-pub fn Client.move_(mut c: Client, buttons: u8) -> u16 {
+pub fn Client.move_(mut c: Client, buttons: u8, aimed: u8) -> u16 {
     c.seq = (c.seq.to_u64() + 1 & 0xffff).to_u16()
     c.moves[c.seq.to_u64() % KEPT] = buttons
+    c.aims[c.seq.to_u64() % KEPT] = aimed
     c.last = c.body
-    let _ = c.body.step(c.map, buttons)
+    if c.body.step(c.map, buttons, aimed) { c.news |= LANDED }
+    if c.last.cool == 0 && c.body.cool > 0 || c.last.cool == 1 && c.body.cool == pond.RELOAD { c.news |= THREW }
+    if c.last.cool == 1 && c.body.cool == 0 { c.news |= READY }
+    if !near(c.last, c.body) { c.news |= SPUN }
     c.off_x = c.off_x * 7 / 8
     c.off_y = c.off_y * 7 / 8
     c.seq
+}
+
+/// The step of the pond that is on the screen, `t` / 256 of the way between the last two states. The
+/// server decides with it what is under your net.
+pub fn Client.seen(c: Client, t: u32) -> u8 {
+    let gap = (c.new.step.to_u64() + 256 - c.old.step.to_u64()) & 255
+    (c.old.step.to_u64() + (gap * std.num.min(t, 256).to_u64() + 128) / 256 & 255).to_u8()
 }
 
 /// Takes what the server says. Your hunter continues from there, with the moves that the server
@@ -142,7 +188,8 @@ pub fn Client.state(mut c: Client, bytes: [u8]) {
     if missing < KEPT {
         for k in 0..missing {
             last = body
-            let _ = body.step(c.map, c.moves[(v.ack.to_u64() + 1 + k) % KEPT])
+            let n = (v.ack.to_u64() + 1 + k) % KEPT
+            let _ = body.step(c.map, c.moves[n], c.aims[n])
         }
     }
     if c.ready {

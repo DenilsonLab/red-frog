@@ -48,6 +48,11 @@ pub const FLIGHT: u64 = 4
 pub const RELOAD: u64 = 30
 pub const REACH: i64 = 34 * 16
 pub const NET: i64 = 20 * 16
+/// A frog is caught with half of its body under the net, and not only with its middle.
+pub const CATCH: i64 = 26 * 16
+/// A page shows the frogs as they were a moment ago, so a net takes what its hunter saw under it. But
+/// not from more steps ago than these, whatever the page says: 400 milliseconds.
+pub const BACK: u64 = 12
 /// `Body.swing` when no net is out.
 pub const REST: u64 = 255
 
@@ -97,7 +102,7 @@ priv fn far2(ax: i64, ay: i64, bx: i64, by: i64) -> i64 { (ax - bx) * (ax - bx) 
 pub struct Body {
     pub x: i64,
     pub y: i64,
-    /// Where they go, and where their net will.
+    /// Where they look, and where their net will go.
     pub head: u64,
     /// Steps until the net is ready.
     pub cool: u64,
@@ -175,12 +180,16 @@ priv fn Body.spin(mut b: Body, m: Map) {
     b.dizzy = false
 }
 
-/// One step with these buttons. Returns whether the net lands in it.
-pub fn Body.step(mut b: Body, m: Map, buttons: u8) -> bool {
+/// The aim of who has no mouse: the net goes where they walk.
+pub const AHEAD: u8 = 255
+
+/// One step with these buttons, and the heading of the net. Returns whether the net lands in it.
+pub fn Body.step(mut b: Body, m: Map, buttons: u8, aimed: u8) -> bool {
     if heading(buttons) is .Some(head) {
         b.head = head
         b.walk(m)
     }
+    if aimed.to_u64() < HEADS { b.head = aimed.to_u64() }
     b.spin(m)
     if b.cool > 0 { b.cool -= 1 }
     if b.swing != REST {
@@ -213,6 +222,9 @@ pub struct Hunter {
     pub size: u64 = 0,
     priv moves: [u8; 4] = [0; 4],
     priv seqs: [u16; 4] = [0; 4],
+    /// The step of the pond that they saw with each move.
+    priv seens: [u8; 4] = [0; 4],
+    priv aims: [u8; 4] = [255; 4],
     priv queued: u64 = 0,
     priv saved: u64 = 0,
     /// Steps since the last time they pressed something.
@@ -250,6 +262,10 @@ pub fn Frog.height(f: Frog) -> u64 {
     std.num.min(4 * 15 * done * (f.leap - done) / (f.leap * f.leap), 15)
 }
 
+/// Where a frog was seen, in the past. With `x` 0 there was none.
+@repr(C) @derive(Copy)
+priv struct Trace { x: u16 = 0, y: u16 = 0, up: u16 = 0 }
+
 @repr(C) @derive(Copy)
 pub struct Pond {
     pub phase: u8,
@@ -267,12 +283,14 @@ pub struct Pond {
     /// The number of the next map.
     priv next: u64,
     priv steps: u64,
+    /// The last 16 steps of each frog.
+    priv past: [Trace; 352],
 }
 
 /// Half of the seed is for the maps and the other for the frogs: everybody knows the number of the
 /// map, and with it nobody must know where the next frog comes out.
 pub fn Pond.new(seed: u64) -> Pond {
-    let p = Pond { phase: WAITING, map: Map.plain(0), left: 0, open: false, host: 0, visits: 0, hunters: [Hunter {}; 8], frogs: [Frog {}; 22], dice: (seed & 0xffff_ffff) | 1, next: seed >> 32, steps: 0 }
+    let p = Pond { phase: WAITING, map: Map.plain(0), left: 0, open: false, host: 0, visits: 0, hunters: [Hunter {}; 8], frogs: [Frog {}; 22], dice: (seed & 0xffff_ffff) | 1, next: seed >> 32, steps: 0, past: [Trace {}; 352] }
     // The first numbers of two seeds that look alike also look alike.
     for _ in 0..8 { let _ = p.roll(2) }
     p.turn(p.next % LOOKS)
@@ -336,7 +354,9 @@ pub fn Pond.leave(mut p: Pond, slot: u64) {
     for i in 0..SEATS { if p.hunters[i].here && p.hunters[i].since < first { first = p.hunters[i].since; p.host = i } }
 }
 
-/// A message from a page: `1, number (2 bytes), buttons` is a move, and `2` starts a match
+/// A message from a page: `1, number (2 bytes), buttons, step, aim` is a move:
+/// `step` is the last byte of the step of the pond that they were seeing, and `aim` the heading of
+/// the net, or `AHEAD`. And `2` starts a match
 /// if it comes from the host. Anything else is ignored.
 pub fn Pond.input(mut p: Pond, slot: u64, data: [u8]) {
     if slot >= SEATS || !p.hunters[slot].here { return }
@@ -344,11 +364,13 @@ pub fn Pond.input(mut p: Pond, slot: u64, data: [u8]) {
         p.hunters[slot].still = 0
         if slot == p.host && !p.open { p.start() }
     }
-    if data.len == 4 && data[0] == 1 {
+    if data.len == 6 && data[0] == 1 {
         let q = p.hunters[slot].queued
         if q >= SAVED { return }
         p.hunters[slot].seqs[q] = std.bytes.load_u16_le(data, 1)
         p.hunters[slot].moves[q] = data[3]
+        p.hunters[slot].seens[q] = data[4]
+        p.hunters[slot].aims[q] = data[5]
         p.hunters[slot].queued = q + 1
     }
 }
@@ -365,6 +387,7 @@ priv fn Pond.start(mut p: Pond) {
 priv fn Pond.renew(mut p: Pond) {
     p.turn(p.map.look + 1)
     for i in 0..FROGS { p.frogs[i] = Frog { rest: p.roll(20) } }
+    p.past = [Trace {}; 352]
 }
 
 priv fn Pond.begin(mut p: Pond) {
@@ -383,7 +406,11 @@ pub fn Pond.tick(mut p: Pond) {
     // Each step starts with a different hunter, so that nobody always wins a tie.
     for k in 0..SEATS { p.hunt((p.steps + k) % SEATS) }
     let wanted = 6 + 2 * p.players()
-    for i in 0..FROGS { p.hop(i, i < wanted) }
+    for i in 0..FROGS {
+        p.hop(i, i < wanted)
+        let f = p.frogs[i]
+        p.past[p.steps % 16 * FROGS + i] = if f.here { Trace { x: f.x.to_u16(), y: f.y.to_u16(), up: (f.height() * 24).to_u16() } } else { Trace {} }
+    }
     if p.phase == PLAYING {
         p.left -= 1
         if p.left == 0 { p.phase = RESULTS }
@@ -421,24 +448,32 @@ priv fn Pond.hunt(mut p: Pond, slot: u64) {
         h.saved -= 1
         h.ack = h.seqs[used]
         if h.moves[used] != 0 { h.still = 0 }
-        let lands = h.body.step(p.map, h.moves[used])
+        let lands = h.body.step(p.map, h.moves[used], h.aims[used])
+        if lands { h.score += p.catches(h.body, h.seens[used]) }
         used += 1
-        if lands { h.score += p.catches(h.body) }
     }
     for i in used..h.queued {
         h.moves[i - used] = h.moves[i]
         h.seqs[i - used] = h.seqs[i]
+        h.seens[i - used] = h.seens[i]
+        h.aims[i - used] = h.aims[i]
     }
     h.queued -= used
     p.hunters[slot] = h
 }
 
-/// Takes the frogs under the net. Returns the points.
-priv fn Pond.catches(mut p: Pond, b: Body) -> u64 {
+/// Takes the frogs that were under the net when its hunter saw it fall, and that nobody took since.
+/// Returns the points.
+priv fn Pond.catches(mut p: Pond, b: Body, seen: u8) -> u64 {
     let points: u64 = 0
+    let ago = std.num.clamp((p.steps + 256 - seen.to_u64()) & 255, 1, BACK)
+    let then = (p.steps + 16 - ago) % 16 * FROGS
     for i in 0..FROGS {
         let f = p.frogs[i]
-        if !f.here || far2(f.x, f.y, b.nx, b.ny) > NET * NET { continue }
+        let was = p.past[then + i]
+        // In a jump, it is seen over its shadow.
+        let (x, y) = (was.x.to_i64(), was.y.to_i64())
+        if !f.here || was.x == 0 || far2(x, std.num.clamp(b.ny, y - was.up.to_i64(), y), b.nx, b.ny) > CATCH * CATCH { continue }
         points += if f.gold { 3 } else { 1 }
         p.frogs[i] = Frog { rest: 30 + p.roll(45) }
     }

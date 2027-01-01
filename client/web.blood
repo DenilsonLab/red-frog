@@ -58,7 +58,22 @@ pub fn web_state(mut c: Client, bytes: [u8]) { c.state(bytes) }
 
 /// Returns the number of the move, to send it.
 @export("hunt_move")
-pub fn web_move(mut c: Client, buttons: u32) -> u32 { c.move_((buttons & 255).to_u8()).to_u32() }
+pub fn web_move(mut c: Client, buttons: u32, aimed: u32) -> u32 { c.move_((buttons & 255).to_u8(), (aimed & 255).to_u8()).to_u32() }
+
+/// Where your hunter is, in pixels of the pond, to know which way the mouse is.
+@export("hunt_x")
+pub fn web_x(c: Client) -> u32 { (c.body.x / pond.UNIT).to_u32() }
+
+@export("hunt_y")
+pub fn web_y(c: Client) -> u32 { (c.body.y / pond.UNIT).to_u32() }
+
+/// What happened since the last call, for the sounds: the bits are in `client.blood`.
+@export("hunt_heard")
+pub fn web_heard(mut c: Client) -> u32 { c.heard() }
+
+/// What the page is showing, to send it with each move.
+@export("hunt_seen")
+pub fn web_seen(c: Client, seen: u32) -> u32 { c.seen(seen).to_u32() }
 
 @export("hunt_draw")
 pub fn web_draw(mut c: Client, mut px: [u32], back: [u32], seen: u32, step: u32, ms: u32) { draw(mut c, mut px, back, seen, step, ms) }

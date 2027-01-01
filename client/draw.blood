@@ -342,6 +342,15 @@ priv fn pops(mut c: Client, mut px: [u32], t: Theme, ms: u32) {
             let rise = 12 + age / 40 + (if age < 120 { (120 - age) / 20 } else { 0 })
             label(mut px, t, x, y - 10 - rise, 1, if p.points == 1 { "+1 FROG" } else { "+${p.points}" }, color)
         }
+        if p.kind == CAUGHT && age < 800 { label(mut px, t, x, y - 22 - age / 40, 1, "CAUGHT!", WHITE) }
+        if p.kind == SPARKS && age < 380 {
+            let color = if p.points == 9 { t.gold } else { lighter(t.seats[p.points % 8], 70) }
+            for face in 0..8u64 {
+                let (dx, dy) = pond.toward(face, 8 + age / 14)
+                let size = if age < 190 { 3i64 } else { 2 }
+                redraw.rect(mut px, SIZE, x + dx - 1, y + dy - 1, size, size, if face % 2 == 0 { color } else { WHITE })
+            }
+        }
         if p.kind == CONFETTI {
             for k in 0..14i64 {
                 let n = pond.speck(k, i.to_i64() * 7)
