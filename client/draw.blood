@@ -188,12 +188,25 @@ priv fn hunter(mut px: [u32], h: pond.Hunter, b: pond.Body, slot: u64, x: i64, y
     }
 }
 
-/// The font has only capitals.
+/// What to draw for À to ß: `.` keeps the letter, because the font has it.
+const LATIN: str = "A.AAAAACE.EEI.IID.O.OOOXOU.U.Y.S"
+
+/// The font has only capitals, and few of them with accents.
 priv fn capitals(name: str) -> str {
+    let plain = std.bytes.of_str(LATIN)
     let out: Vec<u8> = []
     let after = false
     for b in std.bytes.of_str(name) {
-        out.push(if (b >= 97 && b <= 122) || (after && b >= 0xa0 && b != 0xb7 && b != 0xbf) { b - 32 } else { b })
+        if after && b >= 0x80 {
+            let big = if b >= 0xa0 && b != 0xb7 && b != 0xbf { b - 32 } else { b }
+            let letter: u8 = if b == 0xbf { 'Y' } else { plain[(big % 32).to_u64()] }
+            if letter == '.' {
+                out.push(0xc3)
+                out.push(big)
+            } else { out.push(letter) }
+        } else if b != 0xc3 {
+            out.push(if b >= 97 && b <= 122 { b - 32 } else { b })
+        }
         after = b == 0xc3
     }
     std.text.from_utf8_slice(out) ?? ""

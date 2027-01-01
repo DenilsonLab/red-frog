@@ -31,7 +31,7 @@ test "a match needs two hunters, and somebody to start it" {
     let p = with(1)
     p.input(0, [2])
     assert p.phase == WAITING
-    p.join(1, "Beto")
+    p.join(1, "Ben")
     run(mut p, 30, STILL)
     assert p.phase == WAITING
     p.input(1, [2])
@@ -135,7 +135,7 @@ test "caught frogs are replaced, more of them with more hunters" {
     for i in 0..FROGS { p.frogs[i] = Frog {} }
     for _ in 0..200 { p.tick() }
     assert p.frogs_here() == 10
-    for i in 2..SEATS { p.join(i, "Otro") }
+    for i in 2..SEATS { p.join(i, "Another") }
     for _ in 0..200 { p.tick() }
     assert p.frogs_here() == 22
 }

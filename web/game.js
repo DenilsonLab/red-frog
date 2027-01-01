@@ -31,12 +31,12 @@ w.hunt_quiet(quiet, (Math.random() * 2 ** 31) | 0);
   const write = (words, x, y, color) => {
     const b = new TextEncoder().encode(words);
     new Uint8Array(w.memory.buffer, inbox, b.length).set(b);
-    w.hunt_text(at, n, t.width, t.height, x, y, 3, inbox, b.length, color);
+    w.hunt_text(at, n, t.width, t.height, x, y, 4, inbox, b.length, color);
   };
   // Twice, one pixel apart, for thicker letters.
   for (const x of [0, 1]) {
-    write("CAZA DE", 22 + x, 1, 0xff3a3312);
-    write("RANAS", 40 + x, 23, 0xff3a3312);
+    write("FROG", 5 + x, 1, 0xff3a3312);
+    write("HUNT", 5 + x, 31, 0xff3a3312);
   }
   t.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(w.memory.buffer, at, n * 4), t.width, t.height), 0, 0);
 }
@@ -48,14 +48,14 @@ const show = (screen) => { if (document.body.dataset.screen !== screen) document
 const say = (id, words) => { if ($(id).textContent !== words) $(id).textContent = words; };
 
 const PROBLEMS = {
-  "no-room": "No hay ninguna sala con ese código.",
-  full: "Esa sala está llena. Caben 8.",
-  "bad-name": "Escribe un nombre de 1 a 12 letras.",
-  expired: "Tu sitio ya no está. Vuelve a entrar.",
-  busy: "El servidor está lleno. Prueba en un rato.",
-  lost: "Se perdió la conexión con la sala.",
-  taken: "Sigues jugando en otra ventana.",
-  offline: "No se puede conectar con el servidor de partidas.",
+  "no-room": "There is no room with that code.",
+  full: "That room is full. It holds 8.",
+  "bad-name": "Enter a name of 1 to 12 letters.",
+  expired: "Your seat is gone. Join again.",
+  busy: "The server is full. Try again in a while.",
+  lost: "The connection to the room was lost.",
+  taken: "You are playing in another window.",
+  offline: "Can’t reach the match server.",
 };
 
 const toMenu = (problem) => {
@@ -78,7 +78,7 @@ const net = connect(url, {
     stateAt = performance.now();
     say("room", code);
     say("problem", "");
-    history.replaceState(null, "", `?sala=${code}`);
+    history.replaceState(null, "", `?room=${code}`);
     release();
     $("pond").focus();
   },
@@ -91,7 +91,7 @@ const net = connect(url, {
   },
   onStatus(status) {
     if (status === "online") say("notice", "");
-    if (status === "reconnecting") say("notice", "Se cortó la conexión. Volviendo…");
+    if (status === "reconnecting") say("notice", "Connection lost. Reconnecting…");
     if (status === "lost") toMenu(inRoom ? "lost" : "offline");
     if (status === "taken") toMenu("taken");
   },
@@ -127,11 +127,11 @@ function refresh() {
     shown = now;
     $("scores").replaceChildren(...all.map((p) => row(p, phase !== WAITING)));
     $("start").disabled = all.length < 2;
-    say("wait", all.length < 2 ? "Falta alguien más. Comparte el código." : `${all.length} jugadores. Ya se puede empezar.`);
+    say("wait", all.length < 2 ? "Waiting for one more player. Share the code." : `${all.length} players. Ready to start.`);
     if (phase === RESULTS) {
       const order = all.toSorted((a, b) => b.score - a.score);
       const best = order.filter((p) => p.score === order[0].score);
-      say("winner", best.length > 1 ? "¡Empate!" : best[0].you ? "¡Has ganado!" : `Gana ${best[0].name}`);
+      say("winner", best.length > 1 ? "It’s a tie!" : best[0].you ? "You win!" : `${best[0].name} wins`);
       $("ranking").replaceChildren(...order.map((p) => row(p, true)));
       $("again").disabled = all.length < 2;
     }
@@ -144,7 +144,7 @@ function refresh() {
 
 // --- Menu ---
 
-const wanted = new URLSearchParams(location.search).get("sala");
+const wanted = new URLSearchParams(location.search).get("room");
 if (wanted) $("code").value = wanted.slice(0, 4).toUpperCase();
 try { $("name").value = localStorage.getItem("name") ?? ""; } catch { /* private window */ }
 
@@ -154,7 +154,7 @@ $("play").addEventListener("submit", (e) => {
   // Enter in the code box means "join".
   const joining = e.submitter === $("join") || (document.activeElement === $("code") && code !== "");
   if (!name) { say("problem", PROBLEMS["bad-name"]); return $("name").focus(); }
-  if (joining && !/^[A-Z]{4}$/.test(code)) { say("problem", "El código son 4 letras."); return $("code").focus(); }
+  if (joining && !/^[A-Z]{4}$/.test(code)) { say("problem", "The code has 4 letters."); return $("code").focus(); }
   try { localStorage.setItem("name", name); } catch { /* private window */ }
   say("problem", "");
   for (const id of ["create", "join"]) $(id).disabled = true;
@@ -168,14 +168,14 @@ $("exit").addEventListener("click", () => { net.leave(); history.replaceState(nu
 $("share").addEventListener("click", async () => {
   const link = location.href;
   try {
-    if (navigator.share && matchMedia("(pointer: coarse)").matches) return await navigator.share({ title: "Caza de ranas", url: link });
+    if (navigator.share && matchMedia("(pointer: coarse)").matches) return await navigator.share({ title: "Frog Hunt", url: link });
     await navigator.clipboard.writeText(link);
-    say("share", "Enlace copiado");
+    say("share", "Link copied");
   } catch (e) {
     if (e.name === "AbortError") return;
-    say("share", "Copia el código");
+    say("share", "Copy the code");
   }
-  setTimeout(() => say("share", "Copiar enlace"), 2000);
+  setTimeout(() => say("share", "Copy link"), 2000);
 });
 
 // --- Keys and fingers ---

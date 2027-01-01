@@ -1,7 +1,5 @@
 # red-frog
 
-**English** · [Español](README.es.md)
-
 A frog hunt for 2 to 8 players in the same pond, on a computer or a phone. Written in [Blood](https://blood-lang.org).
 
 ![Three hunters with straw hats among frogs and lily pads](docs/match.png)

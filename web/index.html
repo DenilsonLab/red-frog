@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Caza de ranas</title>
-<meta name="description" content="Caza ranas con tus amigos en el mismo estanque. Gana quien tenga más puntos en 90 segundos.">
+<title>Frog Hunt</title>
+<meta name="description" content="Hunt frogs with your friends in the same pond. The most points after 90 seconds wins.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#247c82">
 <!-- The match server. Empty means this same host, on port 9443. -->
@@ -14,24 +14,24 @@
 </head>
 <body data-screen="loading">
 <header id="hud">
-  <p id="clock" role="timer" aria-label="Tiempo que queda"></p>
-  <ol id="scores" aria-label="Puntos"></ol>
+  <p id="clock" role="timer" aria-label="Time left"></p>
+  <ol id="scores" aria-label="Scores"></ol>
 </header>
 
 <main>
-  <h1 class="unseen">Caza de ranas</h1>
-  <canvas id="pond" width="480" height="270" tabindex="-1" aria-label="El estanque, visto desde arriba"></canvas>
+  <h1 class="unseen">Frog Hunt</h1>
+  <canvas id="pond" width="480" height="270" tabindex="-1" aria-label="The pond, seen from above"></canvas>
 
-  <section id="menu" class="pad" aria-label="Jugar">
-    <canvas id="title" width="168" height="44" aria-hidden="true"></canvas>
+  <section id="menu" class="pad" aria-label="Play">
+    <canvas id="title" width="104" height="60" aria-hidden="true"></canvas>
     <form id="play" novalidate>
-      <label for="name">Tu nombre</label>
+      <label for="name">Your name</label>
       <input id="name" maxlength="12" autocomplete="nickname" spellcheck="false" enterkeyhint="done" required>
-      <button id="create" type="submit" class="main">Crear una sala</button>
-      <label for="code">O entra con un código</label>
+      <button id="create" type="submit" class="main">Create a room</button>
+      <label for="code">Or join with a code</label>
       <div class="pair">
         <input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD" enterkeyhint="go">
-        <button id="join" type="submit">Entrar</button>
+        <button id="join" type="submit">Join</button>
       </div>
       <p id="problem" role="alert"></p>
     </form>
@@ -40,24 +40,24 @@
   <section id="results" class="pad" aria-labelledby="winner" tabindex="-1">
     <h2 id="winner"></h2>
     <ol id="ranking"></ol>
-    <button id="again" class="main">Otra partida</button>
-    <button id="exit">Salir</button>
+    <button id="again" class="main">Play again</button>
+    <button id="exit">Leave</button>
   </section>
 
   <p id="notice" role="status"></p>
 </main>
 
-<section id="lobby" aria-label="Sala">
-  <p>Sala <strong id="room"></strong></p>
-  <button id="share">Copiar enlace</button>
-  <button id="start" class="main">Empezar</button>
+<section id="lobby" aria-label="Room">
+  <p>Room <strong id="room"></strong></p>
+  <button id="share">Copy link</button>
+  <button id="start" class="main">Start</button>
   <p id="wait" role="status"></p>
 </section>
 
 <footer id="controls" aria-hidden="true">
   <div id="stick"><i></i></div>
-  <button id="throw" tabindex="-1">Red</button>
+  <button id="throw" tabindex="-1">Net</button>
 </footer>
-<p id="help">Muévete con las flechas o WASD. Lanza la red con la barra espaciadora.</p>
+<p id="help">Move with the arrows or WASD. Throw your net with the space bar.</p>
 </body>
 </html>

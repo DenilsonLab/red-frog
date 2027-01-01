@@ -116,7 +116,7 @@ main { position: relative; width: var(--stage); aspect-ratio: 16 / 9; }
   mask: conic-gradient(from 38deg, transparent 0 17deg, #000 17deg), radial-gradient(circle closest-side, #000 68%, transparent 68.5%);
 }
 
-#title { width: 252px; height: 66px; image-rendering: pixelated; margin-bottom: 8px; }
+#title { width: 156px; height: 90px; image-rendering: pixelated; margin-bottom: 8px; }
 form { width: 100%; display: grid; gap: 5px; }
 form .main { margin: 5px 0 6px; }
 label { font-size: .9375rem; line-height: 1.25; }
@@ -125,7 +125,7 @@ label { font-size: .9375rem; line-height: 1.25; }
 #problem { min-height: 1.25em; line-height: 1.25; font-size: .9375rem; text-align: center; padding: 0 calc(3 * var(--unit)); color: #8c1d18; }
 
 #results { padding-top: 62px; gap: 6px; }
-#results h2 { font-size: 1.375rem; line-height: 1.15; text-align: center; text-wrap: balance; margin-bottom: 4px; }
+#results h2 { font-size: 1.375rem; line-height: 1.15; text-align: center; text-wrap: balance; margin-bottom: 8px; }
 #ranking { width: 184px; margin-bottom: auto; }
 #ranking li { display: flex; align-items: center; gap: var(--unit); line-height: 1.3; }
 #ranking li span:last-of-type { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
