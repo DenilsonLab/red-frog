@@ -32,7 +32,7 @@ Confía antes en `out/cert/ca.pem` en tu sistema: el navegador no deja que una p
 
 Sin certificados: ejecuta solo `out/red-frog`, y sirve `out/web` con cualquier servidor en `http://localhost`.
 
-Para otros ordenadores, la [guía](docs/GUIDE.es.md#juega-con-amigos) tiene todos los pasos: en tu red, y en internet con los archivos de [`deploy/`](deploy).
+Para otros ordenadores, la [guía](docs/GUIDE.es.md#juega-con-amigos) tiene todos los pasos: en tu red, y en internet. Para ponerlo en un servidor pequeño que compartes con otros proyectos, lee [esta otra](docs/SERVER.es.md).
 
 ## Cómo está hecho
 
@@ -42,7 +42,7 @@ Para otros ordenadores, la [guía](docs/GUIDE.es.md#juega-con-amigos) tiene todo
 | `client/` | Predicción y dibujo, compilados a WebAssembly |
 | `server/` | El servidor de partidas |
 | `web/` | La página |
-| `deploy/` | nginx, el cortafuegos y systemd, para ponerlo en internet |
+| `deploy/` | Para ponerlo en internet: el paquete y su instalador, systemd, nginx y el cortafuegos |
 
 Cada pieza es un proyecto que puedes usar en otros: [redraw](https://github.com/DenilsonLab/redraw) dibuja, [red-sync](https://github.com/DenilsonLab/red-sync) mantiene unidas las salas y red-https sirve la página.
 

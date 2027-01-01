@@ -1,0 +1,59 @@
+# The tunnel of Cloudflare: it calls out, so no port of this computer is open for the game.
+[Unit]
+Description=Frog Hunt tunnel
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+LoadCredential=token:/etc/red-frog/token
+ExecStart=/cloudflared tunnel --no-autoupdate --loglevel warn --metrics 127.0.0.1:19444 run --token-file ${CREDENTIALS_DIRECTORY}/token
+Environment=GOMEMLIMIT=100MiB
+MemoryMax=160M
+LimitNOFILE=4096
+Slice=frogs.slice
+Restart=always
+RestartSec=5
+Nice=5
+OOMScoreAdjust=500
+
+# For it, /opt/red-frog is the whole disk: there are no files of others, and no shell. It can't
+# write, not even in /tmp.
+DynamicUser=yes
+RootDirectory=/opt/red-frog
+MountAPIVFS=yes
+LimitFSIZE=0
+BindReadOnlyPaths=/etc/ssl/certs /etc/resolv.conf /etc/hosts
+PrivateDevices=yes
+PrivateIPC=yes
+PrivateUsers=yes
+ProtectProc=invisible
+ProcSubset=pid
+ProtectSystem=strict
+ProtectHome=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+UMask=0077
+
+# It can't become anybody else.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native
+SystemCallErrorNumber=EPERM
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+
+# It needs the internet, and it can also reach the other programs of this computer.
+RestrictAddressFamilies=AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

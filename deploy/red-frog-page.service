@@ -1,28 +1,60 @@
-# The page, behind nginx. Restart it after changing a file or the certificate.
+# The page, behind a tunnel or nginx. Restart it after changing a file or the certificate.
 [Unit]
 Description=Frog Hunt page
 After=network.target
+StartLimitIntervalSec=0
 
 [Service]
 LoadCredential=cert.pem:/etc/red-frog/cert.pem
 LoadCredential=key.pem:/etc/red-frog/key.pem
-ExecStart=/opt/red-frog/red-https --root /opt/red-frog/web --port 8443 --cert ${CREDENTIALS_DIRECTORY}/cert.pem --key ${CREDENTIALS_DIRECTORY}/key.pem --csp "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' wss://frogs.example; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+ExecStart=/red-https --root /web --port 18443 --cert ${CREDENTIALS_DIRECTORY}/cert.pem --key ${CREDENTIALS_DIRECTORY}/key.pem --csp "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' wss://frogs.example; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+MemoryMax=128M
+LimitNOFILE=4096
+Slice=frogs.slice
 Restart=always
-RestartSec=1
-LimitNOFILE=8192
-MemoryMax=1G
+RestartSec=2
+Nice=5
+OOMScoreAdjust=500
+
+# For it, /opt/red-frog is the whole disk: there are no files of others, and no shell. It can't
+# write, not even in /tmp.
 DynamicUser=yes
-NoNewPrivileges=yes
-CapabilityBoundingSet=
+RootDirectory=/opt/red-frog
+MountAPIVFS=yes
+LimitFSIZE=0
+PrivateDevices=yes
+PrivateIPC=yes
+PrivateUsers=yes
+ProtectProc=invisible
+ProcSubset=pid
 ProtectSystem=strict
 ProtectHome=yes
-PrivateTmp=yes
-PrivateDevices=yes
-ProtectKernelTunables=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
 ProtectKernelModules=yes
+ProtectKernelTunables=yes
 ProtectControlGroups=yes
-RestrictAddressFamilies=AF_INET
+UMask=0077
+
+# It can't become anybody else.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
 SystemCallArchitectures=native
+SystemCallErrorNumber=EPERM
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources connect
+
+# It answers on its port to this computer, and can't start a connection to anything: not to the
+# internet, and not to the other programs here.
+RestrictAddressFamilies=AF_INET
+IPAddressDeny=any
+IPAddressAllow=localhost
 
 [Install]
 WantedBy=multi-user.target

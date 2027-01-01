@@ -54,10 +54,11 @@ For other computers, follow [the guide](../../docs/GUIDE.md#play-with-friends).
 | `--cert FILE`, `--key FILE` | Certificate chain and private key, in PEM. Both or none. None means `ws://` |
 | `--origin URL` | Another origin whose pages can play, such as `https://example.com`. Exact, with its port. Can be repeated |
 | `--per-address N` | Connections that one address can have at once: 32. Also N / 4 rooms open, and N rooms and N wrong codes per minute. 0 is no limit |
+| `--rooms N` | Rooms at once: 256. The services of `deploy/` use 20 |
 | `--proxy ADDRESS` | The proxy in front, such as `127.0.0.1`. It has to send `X-Forwarded-For`, and only it can connect. Without this, everybody behind it shares one limit |
 | `--public` | Listen to other computers. Needs `--cert` and `--key` |
 
-On the internet, use the files of `deploy/`: [the guide](../../docs/GUIDE.md#on-the-internet) has the steps.
+On the internet, `deploy/pack.sh` makes a package for a server behind a tunnel of Cloudflare, and `install.sh` puts it there: see [the steps](../../docs/SERVER.md). With nginx, see [the guide](../../docs/GUIDE.md#on-the-internet).
 
 Certificates are read once, at the start. Rooms live in memory: a restart ends them.
 

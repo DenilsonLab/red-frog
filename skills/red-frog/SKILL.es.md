@@ -54,10 +54,11 @@ Para otros ordenadores, sigue [la guía](../../docs/GUIDE.es.md#juega-con-amigos
 | `--cert FILE`, `--key FILE` | Cadena de certificados y clave privada, en PEM. Los dos o ninguno. Ninguno significa `ws://` |
 | `--origin URL` | Otro origen cuyas páginas pueden jugar, como `https://example.com`. Exacto, con su puerto. Se puede repetir |
 | `--per-address N` | Conexiones que puede tener una dirección a la vez: 32. También N / 4 salas abiertas, y N salas y N códigos equivocados por minuto. 0 es sin límite |
+| `--rooms N` | Salas a la vez: 256. Los servicios de `deploy/` usan 20 |
 | `--proxy ADDRESS` | El proxy que está delante, como `127.0.0.1`. Tiene que mandar `X-Forwarded-For`, y solo él puede conectarse. Sin esto, todos los que vienen por él comparten un límite |
 | `--public` | Escucha a otros ordenadores. Necesita `--cert` y `--key` |
 
-En internet, usa los archivos de `deploy/`: [la guía](../../docs/GUIDE.es.md#en-internet) tiene los pasos.
+En internet, `deploy/pack.sh` hace un paquete para un servidor detrás de un túnel de Cloudflare, e `install.sh` lo pone allí: mira [los pasos](../../docs/SERVER.es.md). Con nginx, mira [la guía](../../docs/GUIDE.es.md#en-internet).
 
 Los certificados se leen una vez, al arrancar. Las salas viven en memoria: un reinicio las termina.
 

@@ -89,14 +89,16 @@ Si no se abre, mira el cortafuegos de tu ordenador: debe dejar entrar por los pu
 
 ### En internet
 
-> `tests/deploy.mjs` prueba los archivos de [`deploy/`](../deploy) en un solo ordenador: una partida en dos navegadores a través de nginx, y los límites. Los servicios solo se han comprobado con `systemd-analyze`, y nadie ha puesto todavía el juego en internet.
+**Para un servidor pequeño, o que compartes con otros proyectos, usa [un túnel de Cloudflare](SERVER.es.md).** Es menos trabajo y no toca tu servidor web. Lo que sigue es para un servidor propio, con nginx.
+
+> `tests/deploy.mjs` prueba los archivos de [`deploy/`](../deploy) en un solo ordenador: una partida en dos navegadores a través de nginx, y los límites. Los servicios se probaron en una máquina virtual.
 
 Delante va nginx, con el certificado real. La página y el servidor de partidas se quedan detrás, cerrados al exterior. Necesitas un servidor Linux con systemd, nginx y nftables, un dominio, los puertos 80 y 443 abiertos, y un certificado de Let's Encrypt para el dominio.
 
 Escribe tu dominio en lugar de `frogs.example`:
 
 ```bash
-./build.sh /play
+deploy/pack.sh
 ../red-https/scripts/dev-cert.sh out/cert
 DOMAIN=frogs.example
 mkdir -p out/deploy
@@ -105,10 +107,10 @@ for f in nginx.conf red-frog.service red-frog-page.service; do sed "s/frogs\.exa
 
 ```bash
 sudo mkdir -p /opt/red-frog /etc/red-frog
-sudo cp -r out/red-frog ../red-https/out/red-https out/web /opt/red-frog/
+(cd out/red-frog-server && sudo cp -r red-frog red-https web lib lib64 /opt/red-frog/)
 sudo install -m 644 out/cert/cert.pem out/cert/ca.pem /etc/red-frog/
 sudo install -m 600 out/cert/key.pem /etc/red-frog/
-sudo cp out/deploy/*.service /etc/systemd/system/
+sudo cp out/deploy/*.service deploy/frogs.slice /etc/systemd/system/
 sudo cp out/deploy/nginx.conf /etc/nginx/conf.d/red-frog.conf
 ```
 
@@ -124,13 +126,14 @@ Qué hace cada archivo:
 | Archivo | Para qué |
 |---|---|
 | `nginx.conf` | El certificado, y quién es cada visitante. Pone la página en `/` y las partidas en `/play` |
-| `red-frog.service`, `red-frog-page.service` | Arrancan los dos programas con la máquina, y otra vez si terminan. No pueden escribir en ningún sitio |
+| `red-frog.service`, `red-frog-page.service` | Arrancan los dos programas con la máquina, y otra vez si terminan. Solo ven `/opt/red-frog`, y no pueden escribir ni conectarse a nada |
+| `frogs.slice` | Lo que pueden ocupar los dos: el 60 % de un procesador y 320 MB. En un servidor propio, súbelo |
 | `limits.nft` | Como mucho 64 conexiones de cada dirección, también las calladas, que nginx no cuenta |
 
 Antes de hacerlo, ten en cuenta:
 
 - **Carga `limits.nft` después de cada reinicio de la máquina**, o inclúyelo en `/etc/nftables.conf`.
-- Cada dirección puede tener 32 jugadores y 8 salas. Un colegio o una oficina comparten una sola dirección: para más, añade `--per-address 128` a `red-frog.service`, y sube el 64 de `nginx.conf` y el de `limits.nft`.
+- Hay 20 salas: cambia `--rooms` en `red-frog.service`. Cada dirección puede tener 32 jugadores y 8 salas. Un colegio o una oficina comparten una sola dirección: para más, añade `--per-address 128` a `red-frog.service`, y sube el 64 de `nginx.conf` y el de `limits.nft`.
 - Cada jugador ocupa dos conexiones de nginx. Su `worker_connections 768` habitual basta para unos 380 jugadores en cada uno de sus procesos.
 - El certificado entre nginx y la página dura 90 días. Antes de eso, ejecuta `dev-cert.sh`, copia otra vez sus tres archivos, reinicia `red-frog-page` y recarga nginx.
 - Reiniciar `red-frog` termina las partidas.

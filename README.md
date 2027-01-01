@@ -32,7 +32,7 @@ Trust `out/cert/ca.pem` in your system first: browsers don't let a page skip the
 
 Without certificates: run `out/red-frog` alone, and serve `out/web` with any `http://localhost` server.
 
-For other computers, the [guide](docs/GUIDE.md#play-with-friends) has every step: on your network, and on the internet with the files of [`deploy/`](deploy).
+For other computers, the [guide](docs/GUIDE.md#play-with-friends) has every step: on your network, and on the internet. To put it in a small server that you share with other projects, read [this other one](docs/SERVER.md).
 
 ## How it is made
 
@@ -42,7 +42,7 @@ For other computers, the [guide](docs/GUIDE.md#play-with-friends) has every step
 | `client/` | Prediction and drawing, compiled to WebAssembly |
 | `server/` | The match server |
 | `web/` | The page |
-| `deploy/` | nginx, the firewall and systemd, to put it on the internet |
+| `deploy/` | To put it on the internet: the package and its installer, systemd, nginx and the firewall |
 
 Each piece is a project that you can use in others: [redraw](https://github.com/DenilsonLab/redraw) draws, [red-sync](https://github.com/DenilsonLab/red-sync) keeps the rooms together, and red-https serves the page.
 
