@@ -1,0 +1,58 @@
+# red-frog
+
+[English](README.md) · **Español**
+
+Una caza de ranas para 2 a 8 jugadores en el mismo estanque, en el ordenador o en el móvil. Escrito en [Blood](https://blood-lang.org).
+
+![Tres cazadores con sombrero de paja entre ranas y nenúfares](docs/match.png)
+
+Cada jugador tiene una red que se recarga en un segundo. Una rana verde vale 1 punto, y una dorada, más rápida, vale 3. A los 90 segundos gana quien tenga más puntos. Crea una sala, comparte su código y empezad cuando seáis al menos dos. El juego está en inglés.
+
+- [Guía](docs/GUIDE.es.md): cómo se juega, también con amigos, y cómo cambiar el juego.
+- [Skill](skills/red-frog/SKILL.es.md): lo mismo para agentes de IA, y para empezar otro juego desde este.
+
+## Juega
+
+Necesitas Blood 0.0.29, acceso a [red-sync](https://github.com/DenilsonLab/red-sync), y [red-https](https://github.com/DenilsonLab/red-https) al lado de esta carpeta y ya compilado.
+
+```bash
+./build.sh
+../red-https/scripts/dev-cert.sh out/cert
+out/red-frog --cert out/cert/cert.pem --key out/cert/key.pem
+```
+
+En otra terminal:
+
+```bash
+../red-https/out/red-https --root out/web --cert out/cert/cert.pem --key out/cert/key.pem \
+  --csp "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' wss://localhost:9443"
+```
+
+Confía antes en `out/cert/ca.pem` en tu sistema: el navegador no deja que una página se salte el aviso para el servidor de partidas. Después abre <https://localhost:8443>.
+
+Sin certificados: ejecuta solo `out/red-frog`, y sirve `out/web` con cualquier servidor en `http://localhost`.
+
+Para otros ordenadores, usa un certificado de tu dominio, `--public` en los dos programas y tu dominio en `connect-src`. La [guía](docs/GUIDE.es.md#juega-con-amigos) tiene todos los pasos.
+
+## Cómo está hecho
+
+| Carpeta | Qué es |
+|---|---|
+| `pond/` | Las reglas, las mismas en el servidor y en el navegador |
+| `client/` | Predicción y dibujo, compilados a WebAssembly |
+| `server/` | El servidor de partidas |
+| `web/` | La página |
+
+Cada pieza es un proyecto que puedes usar en otros: [redraw](https://github.com/DenilsonLab/redraw) dibuja, [red-sync](https://github.com/DenilsonLab/red-sync) mantiene unidas las salas y red-https sirve la página.
+
+## Pruebas
+
+```bash
+blood test pond/ client/
+```
+
+```bash
+node tests/e2e.mjs
+```
+
+La segunda juega una partida entera entre tres navegadores, con un corte y clientes hostiles. Necesita Playwright y red-https. `tests/load.mjs` llena salas de jugadores.
