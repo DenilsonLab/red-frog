@@ -62,3 +62,7 @@ node tests/e2e.mjs
 ```
 
 The second one comes in by a link, leaves, plays with strangers and uses two thumbs. The third one plays a whole match between four browsers, with a cut, hostile clients and a player who cheats. They need Playwright and red-https. `tests/deploy.mjs` tries the files of `deploy/`, and `tests/load.mjs` fills rooms with players.
+
+## License
+
+[MIT](LICENSE). The font of the page, Jersey, has [its own](web/jersey-license.txt).
