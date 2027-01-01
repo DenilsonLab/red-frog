@@ -21,10 +21,9 @@ Lock {
     }
     LockedDep {
       name: "red_sync"
-      url: "file:///home/user/red-sync"
+      url: "https://github.com/DenilsonLab/red-sync"
       version: "0.1.0"
-      ref: "refs/tags/v0.1.0"
-      commit: "66afb565e6c4d0f9c9e25634228f2a10ed8d6ef2"
+      commit: "4248875a6c9f8dd1aa40cd6667ffaf76fffc7e1e"
       hash: "blake3:4d14bbcae8a426c27f71afd373dacd412dd3b399a9f7cf60b518126c21a2fae7"
       path: "red_sync"
       deps: ["http", "tls", "tls.io"]
