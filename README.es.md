@@ -1,4 +1,4 @@
-# caza-ranas
+# red-frog
 
 [English](README.md) · **Español**
 
@@ -15,7 +15,7 @@ Necesitas Blood 0.0.29, y [red-https](https://github.com/DenilsonLab/red-https) 
 ```bash
 ./build.sh
 ../red-https/scripts/dev-cert.sh out/cert
-out/caza-ranas --cert out/cert/cert.pem --key out/cert/key.pem
+out/red-frog --cert out/cert/cert.pem --key out/cert/key.pem
 ```
 
 En otra terminal:
@@ -27,7 +27,7 @@ En otra terminal:
 
 Confía antes en `out/cert/ca.pem` en tu sistema: el navegador no deja que una página se salte el aviso para el servidor de partidas. Después abre <https://localhost:8443>.
 
-Sin certificados: ejecuta solo `out/caza-ranas`, y sirve `out/web` con cualquier servidor en `http://localhost`.
+Sin certificados: ejecuta solo `out/red-frog`, y sirve `out/web` con cualquier servidor en `http://localhost`.
 
 Para otros ordenadores, usa un certificado de tu dominio, `--public` en los dos programas y tu dominio en `connect-src`.
 

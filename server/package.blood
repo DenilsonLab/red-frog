@@ -1,8 +1,8 @@
 /// The match server of the frog hunt.
 Package {
-    name: "caza_ranas"
+    name: "red_frog"
     version: "0.1.0"
-    entry: "caza_ranas.main"
+    entry: "red_frog.main"
     caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio]
     deps: [
         Dep { name: "pond", source: .Path { path: "../pond" }, caps: [] }

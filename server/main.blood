@@ -1,4 +1,4 @@
-namespace caza_ranas
+namespace red_frog
 
 /// The match server of the frog hunt.
 @derive(cli.Command)
@@ -47,7 +47,7 @@ fn main() -> u8 needs { std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std
         provide { tls.awslc.Sys, tls.awslc.Live } { run(options)? }
         0
     } catch {
-        Stop { why } => { std.sys.Stdio.eprintln("caza-ranas: $why"); 1 },
+        Stop { why } => { std.sys.Stdio.eprintln("red-frog: $why"); 1 },
         u => cli.report(u),
     }
 }

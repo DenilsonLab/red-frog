@@ -1,4 +1,4 @@
-# caza-ranas
+# red-frog
 
 **English** · [Español](README.es.md)
 
@@ -15,7 +15,7 @@ You need Blood 0.0.29, and [red-https](https://github.com/DenilsonLab/red-https)
 ```bash
 ./build.sh
 ../red-https/scripts/dev-cert.sh out/cert
-out/caza-ranas --cert out/cert/cert.pem --key out/cert/key.pem
+out/red-frog --cert out/cert/cert.pem --key out/cert/key.pem
 ```
 
 In another terminal:
@@ -27,7 +27,7 @@ In another terminal:
 
 Trust `out/cert/ca.pem` in your system first: browsers don't let a page skip the warning for the match server. Then open <https://localhost:8443>.
 
-Without certificates: run `out/caza-ranas` alone, and serve `out/web` with any `http://localhost` server.
+Without certificates: run `out/red-frog` alone, and serve `out/web` with any `http://localhost` server.
 
 For other computers, use a certificate for your domain, `--public` in both programs, and your domain in `connect-src`.
 

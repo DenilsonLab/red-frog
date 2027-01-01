@@ -23,7 +23,7 @@ fs.writeFileSync(`${tmp}/web/index.html`, fs.readFileSync(`${tmp}/web/index.html
 const running = [
   spawn(`${https}/out/red-https`, ["--root", `${tmp}/web`, "--port", "8444", "--csp", csp, ...keys], { stdio: "inherit" }),
   spawn(`${https}/out/red-https`, ["--root", `${here}out/web`, "--port", "8443", "--csp", csp, ...keys], { stdio: "inherit" }),
-  spawn(`${here}out/caza-ranas`, keys, { stdio: "inherit" }),
+  spawn(`${here}out/red-frog`, keys, { stdio: "inherit" }),
 ];
 let died = false;
 for (const p of running) p.on("exit", () => { died = true; });
