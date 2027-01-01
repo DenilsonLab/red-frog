@@ -23,8 +23,8 @@ Lock {
       name: "red_sync"
       url: "https://github.com/DenilsonLab/red-sync"
       version: "0.1.0"
-      commit: "db17846805b58287a815c6ff7e1d9c3f36a5f050"
-      hash: "blake3:dadd8deea1790c23c86fe10fe69d34a9fc553baf90f4891667387900bec5432b"
+      commit: "a2aae1603fe248c0355374caaeb340ecf1f175b6"
+      hash: "blake3:1ec7d6c68012ba88552c3a8ab53fc50314ec6bb6c69dab21ad18a641550b454b"
       path: "red_sync"
       deps: ["http", "tls", "tls.io"]
       caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio]

@@ -63,7 +63,7 @@ Este juego se podría escribir en cualquiera de ellos, y Rust es el que más se 
 
 | | |
 |---|---|
-| Reglas, mapas y dibujo para el navegador | 203 KB, 69 comprimidos |
+| Reglas, mapas y dibujo para el navegador | 219 KB, 73 comprimidos |
 | Dibujar un fotograma con 8 cazadores | 0,5 ms. Una pantalla de 60 Hz da 16 |
 | Hacer un mapa y pintarlo | 12 ms, una vez por partida |
 | El servidor de partidas, sin nadie jugando | 3,5 MB de memoria |

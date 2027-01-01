@@ -18,7 +18,7 @@ test "what you see of yourself is what the server will decide" (seed: u64, mut t
     let states: Vec<Vec<u8>> = []
     let bodies: Vec<pond.Body> = [c.body]
     for n in 0..300u64 {
-        let buttons = t.pick(32).to_u8()
+        let buttons = t.pick(256).to_u8()
         let seq = c.move_(buttons)
         bodies.push(c.body)
         moves.push([1, (seq & 255).to_u8(), (seq >> 8).to_u8(), buttons])
@@ -81,7 +81,7 @@ test "drawing stays inside the canvas, whatever arrives" (seed: u64, mut t: std.
         let b = state(p, t.pick(8))
         for _ in 0..t.pick(4) { b[if t.pick(9) == 0 { 2 } else { 12 + t.pick(b.len() - 12) }] = t.pick(256).to_u8() }
         c.state(b)
-        let _ = c.move_(t.pick(32).to_u8())
+        let _ = c.move_(t.pick(256).to_u8())
         draw(mut c, mut px.slice_mut(0, size), back, t.pick(300).to_u32(), t.pick(300).to_u32(), t.pick(200).to_u32())
         p.tick()
     }

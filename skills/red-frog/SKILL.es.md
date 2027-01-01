@@ -11,7 +11,7 @@ En inglés: [SKILL.md](SKILL.md). Para personas: [la guía](../../docs/GUIDE.es.
 
 ## Compilar y ejecutar
 
-Necesitas Blood 0.0.29, y acceso con git a `DenilsonLab/red-sync`, que es privado. La compilación lo descarga, y también redraw.
+Necesitas Blood 0.0.29 y git. La compilación descarga red-sync y redraw.
 
 ```bash
 ./build.sh          # out/red-frog (servidor) y out/web (página)
@@ -26,7 +26,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory out/web     # en otra t
 
 Abre <http://localhost:8000>. La página busca el servidor de partidas en su mismo host, puerto 9443.
 
-Con certificados necesitas además [red-https](https://github.com/DenilsonLab/red-https) (privado) al lado de esta carpeta, y OpenSSL:
+Con certificados necesitas además [red-https](https://github.com/DenilsonLab/red-https) al lado de esta carpeta, y OpenSSL:
 
 ```bash
 (cd ../red-https && blood build red_https_cli.main --release -o out/red-https)
@@ -67,6 +67,8 @@ Los certificados se leen una vez, al arrancar. Las salas viven en memoria: un re
 | Qué | Dónde |
 |---|---|
 | Reglas, constantes, ranas, puntos | `pond/pond.blood` |
+| Quién es el anfitrión, y las salas para cualquiera | `pond/pond.blood`: `host`, `open`, `begin`. `Hunt.welcome_all` en `server/main.blood` |
+| Palabras que un nombre no puede tener | `pond/names.blood`. La página pregunta antes, y decide el servidor |
 | El estado en bytes, y su lector | `pond/wire.blood`: `Pond.write`, `View.read` |
 | Predicción y corrección de tu cazador | `client/client.blood`: `move_`, `state`, `shown` |
 | Los mapas: agua, obstáculos, tablas, nenúfares | `pond/map.blood`: `Map.new` hace uno a partir de un número y un aspecto |
@@ -96,18 +98,21 @@ En `pond/pond.blood` si no se dice otro archivo. "Pruebas" son las de `pond/pond
 | Tamaño de la red | `NET` | |
 | Cómo huyen las ranas | `fear` en `Pond.hop`, `far` en `Pond.leap` | |
 | Número de ranas | `wanted` en `Pond.tick`: `6 + 2 * jugadores` | Si pasa de 22: `FROGS`, cada `[Frog; 22]` y `[Frog {}; 22]`, y `[Seen; 22]` y `[Seen {}; 22]` en `wire.blood`. Hasta 128. Pruebas: 10 y 22 |
-| Jugar a solas, para probar | `p.players() < 2` en `Pond.start` | `game.js`: los dos `all.length < 2`. Pruebas: la primera |
+| Jugar a solas, para probar | `p.players() < 2` en `Pond.start` | `game.js`: `disabled = all.length < 2`. Pruebas: la primera |
+| Cuándo empiezan las partidas para cualquiera | `SOON`, 10 segundos, y `NEXT`, 12 | `game.js`: `NEXT` |
+| Una palabra en los nombres | `INSIDE`, `WHOLE` o `FINE` en `pond/names.blood`, que dicen para qué es cada una | `pond/names_tests.blood` |
+| El tacto del mando del móvil | `REACH` y `STILL` en `game.js`, en píxeles | `tests/rooms.mjs` |
 | Tiempo sin jugar | `AWAY`, segundos × 30: 5 minutos | `game.js`: "5 minutes". Pruebas: 8999 y 4001 |
 | Menos jugadores | `server/main.blood`: añade `seats: 4` a `red_sync.Limits` | `game.js`: "It holds 8" |
 | Más jugadores | Lo anterior, y `SEATS`, y cada `[Hunter; 8]` y `[Hunter {}; 8]` en `pond.blood` y `wire.blood` | `game.js`: `SEATS`. `theme.blood`: `seats`. `draw.blood`: los números 30 y 44, donde terminan los cazadores y los faroles. Más ranas, o dejan de crecer. `join` pone los asientos 8 en adelante encima de los primeros: probado con 12 |
 | Color de un jugador, de ranas, agua, madera | `client/theme.blood`, para cada uno de los cuatro aspectos | |
 | Textos | `index.html`, y `PROBLEMS` y `say(...)` en `game.js` | `tests/e2e.mjs` busca algunos |
-| Título | `<title>` y `<h1>` en `index.html`, y `share` en `game.js` | La rana de encima es `icon.svg` |
+| Título | `<title>` y `<h1>` en `index.html`, y `share` en `game.js` | La rana de encima es `icon.svg`. La imagen de los enlaces compartidos es `web/share.png`, de 1200 × 630, y sus textos son las líneas `og:` de `index.html` |
 
 ## Qué debe seguir igual
 
 - **Las reglas y los mapas:** servidor y `hunt.wasm` de la misma compilación. El servidor manda el número del mapa, no el mapa. `Pond.write` y `View.read` cambian juntos, byte a byte.
-- **`web/game.js` repite valores de `pond/`:** las fases, los bits de un movimiento, `SEATS`, los 30 pasos por segundo y `RELOAD`. También da por hechos 15 estados por segundo de red-sync (`STATE`) y hasta 4096 bytes en cada uno.
+- **`web/game.js` repite valores de `pond/`:** las fases, los bits de un movimiento, `NEXT`, `SEATS`, los 30 pasos por segundo y `RELOAD`. También da por hechos 15 estados por segundo de red-sync (`STATE`) y hasta 4096 bytes en cada uno.
 - **El tamaño del estanque, 480 × 270:** `pond.blood`, `map.blood` (30 × 17 celdas de 16), `client.blood`, `SIZE` en `draw.blood`, `game.js` y el lienzo de `index.html`.
 - **Las longitudes de las listas** son números y no constantes: `FROGS` y `SEATS` no las cambian.
 - Una función que llama la página necesita `@export("hunt_…")`. Los registros que pasan a WebAssembly necesitan `@repr(C) @derive(Copy)`.
@@ -115,13 +120,14 @@ En `pond/pond.blood` si no se dice otro archivo. "Pruebas" son las de `pond/pond
 ## Probar
 
 ```bash
-blood test pond/ client/ --release                     # 30 pruebas de reglas, bytes, predicción y dibujo
+blood test pond/ client/ --release                     # 36 pruebas de reglas, nombres, bytes, predicción y dibujo
+NODE_PATH=$(npm root -g) node tests/rooms.mjs          # enlaces, salir, el anfitrión, desconocidos, nombres y dos pulgares
 NODE_PATH=$(npm root -g) node tests/e2e.mjs            # una partida de 90 segundos en cuatro navegadores, uno de ellos haciendo trampas
 NODE_PATH=$(npm root -g) node tests/deploy.mjs         # una partida a través de nginx, y los límites; como root, también el cortafuegos
 node tests/load.mjs ws://127.0.0.1:9443 40 8           # 40 salas llenas, 8 segundos, contra un servidor con --per-address 0
 ```
 
-`e2e.mjs` necesita `./build.sh`, red-https compilado al lado (o `RED_HTTPS=carpeta`), Playwright con Chromium, y libres los puertos 8443, 8444, 9443 y 9444. `SHOTS=carpeta` guarda imágenes: la carpeta debe existir. `load.mjs` necesita Node 22.
+`e2e.mjs` necesita `./build.sh`, red-https compilado al lado (o `RED_HTTPS=carpeta`), Playwright con Chromium, y libres los puertos 8443, 8444, 9443 y 9444. `rooms.mjs` solo necesita `./build.sh`, Playwright, y los puertos 9460 y 9461. `SHOTS=carpeta` guarda imágenes: la carpeta debe existir. `load.mjs` necesita Node 22.
 
 Puede fallar `somebody caught a frog`, porque sus jugadores se mueven al azar: repítela.
 
@@ -151,6 +157,8 @@ Puede fallar `somebody caught a frog`, porque sus jugadores se mueven al azar: r
 ## Límites
 
 - 8 jugadores por sala, 256 salas y 1.000 conexiones, los valores de red-sync. Los nombres tienen hasta 12 caracteres, y los repetidos llevan un número.
+- El filtro de nombres es para el inglés y no lo tiene todo: alguien encontrará cómo saltárselo.
+- Los desconocidos solo se encuentran si están a la vez. No hay bots.
 - Un jugador que se corta tiene 10 segundos para volver al mismo asiento. Recargar la página lo pierde.
 - La letra del estanque solo tiene el alfabeto latino: los demás muestran `?` sobre el jugador. La tabla de puntos sí los muestra bien.
 - Nadie lo ha probado todavía en un móvil real.

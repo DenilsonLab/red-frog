@@ -1,0 +1,155 @@
+/// Which names a hunter can't have. The server decides, and the page asks the same code to say it
+/// sooner. The words are in English. A list can't know everything: this stops the usual ones, and
+/// what people do to hide them, without refusing Cassandra, Hancock or Scunthorpe.
+namespace pond
+
+/// Refused inside of any word.
+priv const INSIDE: [str; 32] = [
+    "fuck", "fvck", "phuck", "fuk", "fck", "shit", "bitch", "biatch", "cunt", "nigger", "nigga", "niglet", "faggot", "whore",
+    "slut", "asshole", "arsehole", "bastard", "dildo", "penis", "vagina", "pussy", "jizz", "blowjob", "handjob", "cocksuck",
+    "dickhead", "molest", "hitler", "wetback", "tranny", "pedophil",
+]
+
+/// Refused only as a whole word, or its plural: they are inside of other names.
+priv const WHOLE: [str; 45] = [
+    "ass", "arse", "dumbass", "jackass", "fatass", "badass", "cock", "dick", "cum", "cumshot", "tit", "titty", "titties", "boob", "anal", "anus",
+    "rape", "raper", "rapist", "raped", "sex", "fag", "nazi", "kike", "chink", "spic", "coon", "gook", "paki", "beaner", "retard", "twat",
+    "wank", "wanker", "prick", "porn", "porno", "pornhub", "milf", "pedo", "paedo", "kkk", "piss", "semen", "nude",
+]
+
+/// Refused even in pieces, such as "fu ck".
+priv const PIECES: [str; 4] = ["fuck", "nigger", "nigga", "faggot"]
+
+/// Names with one of the first list inside.
+priv const FINE: [str; 7] = ["scunthorpe", "ashita", "oshita", "ushita", "shitake", "pussycat", "fukuda"]
+
+/// Stands for any letter, as in "f*ck", and for `i` or `l`, as in "sh1t".
+priv const ANY: u8 = '*'
+priv const ONE: u8 = '1'
+/// Between words.
+priv const GAP: u8 = ' '
+
+/// Letters that look like the first one of their row, from Latin, Cyrillic and Greek.
+priv const LIKE: [str; 13] = [
+    "aÀÁÂÃÄÅàáâãäåĀāĂăĄąаАαΑ",
+    "cÇçĆćĈĉĊċČčсС",
+    "eÈÉÊËèéêëĒēĔĕĖėĘęĚěеЕёЁΕ",
+    "iÌÍÎÏìíîïĨĩĪīĬĭĮįİıіІιΙ",
+    "kкКκΚ",
+    "nÑñŃńŅņŇňΝ",
+    "oÒÓÔÕÖØòóôõöøŌōŎŏŐőоОοΟ",
+    "pрРρΡ",
+    "sŚśŜŝŞşŠšѕЅ",
+    "tŢţŤťŦŧТтΤ",
+    "uÙÚÛÜùúûüŨũŪūŬŭŮůŰűŲųυ",
+    "xхХΧ",
+    "yÝýÿуУΥ",
+]
+
+/// The letter of English that somebody reads in `c`, or `GAP`. 0 is what nobody sees as a letter of
+/// its own, such as an accent. With `digits`, numbers and signs are letters too.
+priv fn plain(c: u32, digits: bool) -> u8 {
+    let n: u32 = c
+    // The letters of wide text, as in Japanese.
+    if n >= 0xff01 && n <= 0xff5e { n -= 0xfee0 }
+    if n >= 'A' && n <= 'Z' { n += 32 }
+    if n >= 'a' && n <= 'z' { return n.to_u8() }
+    if digits {
+        match n {
+            '0' => return 'o',
+            '1' | '!' | '|' => return ONE,
+            '3' => return 'e',
+            '4' | '@' => return 'a',
+            '5' | '$' => return 's',
+            '7' | '+' => return 't',
+            '8' => return 'b',
+            '9' => return 'g',
+            '*' | '#' => return ANY,
+            _ => (),
+        }
+    }
+    if (n >= 0x300 && n <= 0x36f) || n == 0x200c || n == 0x200d || (n >= 0xfe00 && n <= 0xfe0f) { return 0 }
+    for row in LIKE { for c in row.chars() { let r: u32 = c; if r == n { return row.byte(0) } } }
+    GAP
+}
+
+/// Whether `bad` is in `text` from `at`. Returns where it ends. Repeated letters count as one, as in
+/// "fuuuck", but never the other way: "Niger" has one `g`.
+priv fn matches(text: [u8], at: u64, bad: [u8]) -> Option<u64> {
+    let i = at
+    let k: u64 = 0
+    let guessed: u64 = 0
+    while k < bad.len {
+        let c = bad[k]
+        if i >= text.len { return .None }
+        let t = text[i]
+        let one = t == ONE && (c == 'i' || c == 'l')
+        if t != c && !one && t != ANY { return .None }
+        if t == ANY { guessed += 1 }
+        i += 1
+        k += 1
+        // The last of its letter in the word: more of them are only for show.
+        if k == bad.len || bad[k] != c { while i < text.len && text[i] == c { i += 1 } }
+    }
+    if guessed * 2 > bad.len { .None } else { .Some(i) }
+}
+
+priv fn has(text: [u8], bad: [u8]) -> bool {
+    for at in 0..text.len { if matches(text, at, bad) is .Some(_) { return true } }
+    false
+}
+
+/// One word, without gaps.
+priv fn bad_word(word: [u8]) -> bool {
+    let fine = false
+    for f in FINE { if has(word, std.bytes.of_str(f)) { fine = true } }
+    if !fine { for b in INSIDE { if has(word, std.bytes.of_str(b)) { return true } } }
+    for b in WHOLE {
+        if matches(word, 0, std.bytes.of_str(b)) is .Some(end) {
+            let rest = word.len - end
+            if rest == 0 || (rest == 1 && (word[end] == 's' || word[end] == 'z')) || (rest == 2 && word[end] == 'e' && word[end + 1] == 's') { return true }
+        }
+    }
+    false
+}
+
+/// `text` has words with gaps between them.
+priv fn bad_text(text: [u8]) -> bool {
+    let word: Vec<u8> = []
+    // Letters alone, one after the other, are a word: "f u c k".
+    let alone: Vec<u8> = []
+    let all: Vec<u8> = []
+    for i in 0..=text.len {
+        let c = if i < text.len { text[i] } else { GAP }
+        if c != GAP { word.push(c); all.push(c); continue }
+        if word.is_empty() { continue }
+        if bad_word(word.view_of()) { return true }
+        if word.len() == 1 { alone.push(word[0]) } else {
+            if bad_word(alone.view_of()) { return true }
+            alone.clear()
+        }
+        word.clear()
+    }
+    if bad_word(alone.view_of()) { return true }
+    for b in PIECES { if has(all.view_of(), std.bytes.of_str(b)) { return true } }
+    false
+}
+
+/// Whether somebody can have this name.
+pub fn decent(name: str) -> bool {
+    // Read twice: with numbers as letters, as in "sh1t", and with words that end at a number or at a
+    // capital, as in "BigDick99".
+    for digits in [true, false] {
+        let text: Vec<u8> = []
+        let small = false
+        for c in name.chars() {
+            let n: u32 = c
+            let large = n >= 'A' && n <= 'Z'
+            if !digits && large && small { text.push(GAP) }
+            let p = plain(n, digits)
+            if p != 0 { text.push(p); small = p != GAP && !large }
+        }
+        if bad_text(text.view_of()) { return false }
+    }
+    true
+}

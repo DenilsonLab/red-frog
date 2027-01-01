@@ -22,6 +22,9 @@ pub const RESULTS: u8 = 2
 pub const MATCH: u64 = 90 * 30
 /// Before this, the results can't be skipped.
 priv const ENJOY: u64 = 2 * 30
+/// In a room for anybody, what a match waits after the second hunter, and after the last match.
+pub const SOON: u64 = 10 * 30
+pub const NEXT: u64 = 12 * 30
 
 /// Who presses nothing for this long loses the seat: 5 minutes.
 pub const AWAY: u64 = 5 * 60 * 30
@@ -32,6 +35,8 @@ pub const RIGHT: u8 = 2
 pub const UP: u8 = 4
 pub const DOWN: u8 = 8
 pub const THROW: u8 = 16
+/// With this bit, a move comes from a finger: the rest, except `THROW`, is a heading.
+priv const STICK: u8 = 128
 
 /// What a hunter walks in one step.
 pub const SPEED: i64 = 40
@@ -46,12 +51,40 @@ pub const NET: i64 = 20 * 16
 /// `Body.swing` when no net is out.
 pub const REST: u64 = 255
 
-/// The directions: east, south-east, south, and so on.
-priv const DX: [i64; 8] = [256, 181, 0, -181, -256, -181, 0, 181]
-priv const DY: [i64; 8] = [0, 181, 256, 181, 0, -181, -256, -181]
+/// The headings: a turn in 64 parts, from the east and clockwise. Keys use one of every eight.
+pub const HEADS: u64 = 64
+priv const DX: [i64; 64] = [
+    256, 255, 251, 245, 237, 226, 213, 198, 181, 162, 142, 121, 98, 74, 50, 25,
+    0, -25, -50, -74, -98, -121, -142, -162, -181, -198, -213, -226, -237, -245, -251, -255,
+    -256, -255, -251, -245, -237, -226, -213, -198, -181, -162, -142, -121, -98, -74, -50, -25,
+    0, 25, 50, 74, 98, 121, 142, 162, 181, 198, 213, 226, 237, 245, 251, 255,
+]
+priv const DY: [i64; 64] = [
+    0, 25, 50, 74, 98, 121, 142, 162, 181, 198, 213, 226, 237, 245, 251, 255,
+    256, 255, 251, 245, 237, 226, 213, 198, 181, 162, 142, 121, 98, 74, 50, 25,
+    0, -25, -50, -74, -98, -121, -142, -162, -181, -198, -213, -226, -237, -245, -251, -255,
+    -256, -255, -251, -245, -237, -226, -213, -198, -181, -162, -142, -121, -98, -74, -50, -25,
+]
 
-/// `far` in direction `face`.
-pub fn toward(face: u64, far: i64) -> (i64, i64) { (DX[face % 8] * far / 256, DY[face % 8] * far / 256) }
+/// `far` with this heading.
+pub fn along(head: u64, far: i64) -> (i64, i64) { (DX[head % HEADS] * far / 256, DY[head % HEADS] * far / 256) }
+
+/// `far` in direction `face`, from 0 (east) to 7.
+pub fn toward(face: u64, far: i64) -> (i64, i64) { along(face * 8, far) }
+
+/// The move of a finger with this heading.
+pub fn stick(head: u64) -> u8 { STICK | (head & 15).to_u8() | ((head >> 4 & 3) << 5).to_u8() }
+
+/// Where these buttons go, or nothing if nobody walks.
+priv fn heading(buttons: u8) -> Option<u64> {
+    if (buttons & STICK) != 0 { return .Some((buttons & 15).to_u64() | (buttons >> 5 & 3).to_u64() << 4) }
+    let x = pressed(buttons, RIGHT) - pressed(buttons, LEFT)
+    let y = pressed(buttons, DOWN) - pressed(buttons, UP)
+    if x == 0 && y == 0 { return .None }
+    .Some(if y == 0 { if x > 0 { 0 } else { 32 } }
+        else if y > 0 { if x > 0 { 8 } else if x == 0 { 16 } else { 24 } }
+        else if x < 0 { 40 } else if x == 0 { 48 } else { 56 })
+}
 
 priv fn inside(x: i64, y: i64) -> (i64, i64) {
     (std.num.clamp(x, SIDE, WIDTH - SIDE), std.num.clamp(y, TOP, BOTTOM))
@@ -64,8 +97,8 @@ priv fn far2(ax: i64, ay: i64, bx: i64, by: i64) -> i64 { (ax - bx) * (ax - bx) 
 pub struct Body {
     pub x: i64,
     pub y: i64,
-    /// Where they look, from 0 (east) to 7, clockwise.
-    pub face: u64,
+    /// Where they go, and where their net will.
+    pub head: u64,
     /// Steps until the net is ready.
     pub cool: u64,
     /// Steps since the throw, or `REST`.
@@ -77,7 +110,10 @@ pub struct Body {
     pub dizzy: bool,
 }
 
-pub fn Body.at(x: i64, y: i64) -> Body { Body { x, y, face: 2, cool: 0, swing: REST, nx: 0, ny: 0, dizzy: false } }
+/// Where they look, from 0 (east) to 7, clockwise: the closest to where they go.
+pub fn Body.face(b: Body) -> u64 { (b.head + 4) / 8 % 8 }
+
+pub fn Body.at(x: i64, y: i64) -> Body { Body { x, y, head: 16, cool: 0, swing: REST, nx: 0, ny: 0, dizzy: false } }
 
 pub fn Body.start(slot: u64) -> Body {
     let (x, y) = start_spot(slot)
@@ -86,7 +122,7 @@ pub fn Body.start(slot: u64) -> Body {
 
 /// Where a net thrown now lands.
 pub fn aim(b: Body) -> (i64, i64) {
-    let (x, y) = toward(b.face, REACH)
+    let (x, y) = along(b.head, REACH)
     (b.x + x, b.y + y)
 }
 
@@ -96,9 +132,9 @@ priv fn pressed(buttons: u8, bit: u8) -> i64 { if (buttons & bit) != 0 { 1 } els
 priv const CORNER: i64 = 7 * 16
 priv const WHIRL: i64 = 11 * 16
 
-priv fn Body.walk(mut b: Body, m: Map, x: i64, y: i64) {
+priv fn Body.walk(mut b: Body, m: Map) {
     let pace = m.pace(b.x, b.y)
-    let (dx, dy) = toward(b.face, pace)
+    let (dx, dy) = along(b.head, pace)
     let (nx, ny) = inside(b.x + dx, b.y + dy)
     // Nobody is ever inside of something. If it happened, they could walk out.
     if !m.fits(b.x, b.y) { b.x = nx; b.y = ny; return }
@@ -107,13 +143,15 @@ priv fn Body.walk(mut b: Body, m: Map, x: i64, y: i64) {
     if far { b.x = nx }
     high = m.fits(b.x, ny)
     if high { b.y = ny }
+    // Almost straight against something, and not to the other side.
+    let (flat, steep) = (dy.abs() * 3 <= dx.abs(), dx.abs() * 3 <= dy.abs())
     for side in [-1i64, 1] {
-        if y == 0 && !far && m.fits(nx, b.y + side * CORNER) && m.fits(b.x, b.y + side * pace / 2) {
+        if flat && dy * side >= 0 && !far && m.fits(nx, b.y + side * CORNER) && m.fits(b.x, b.y + side * pace / 2) {
             let (_, to) = inside(b.x, b.y + side * pace / 2)
             b.y = to
             return
         }
-        if x == 0 && !high && m.fits(b.x + side * CORNER, ny) && m.fits(b.x + side * pace / 2, b.y) {
+        if steep && dx * side >= 0 && !high && m.fits(b.x + side * CORNER, ny) && m.fits(b.x + side * pace / 2, b.y) {
             let (to, _) = inside(b.x + side * pace / 2, b.y)
             b.x = to
             return
@@ -139,13 +177,9 @@ priv fn Body.spin(mut b: Body, m: Map) {
 
 /// One step with these buttons. Returns whether the net lands in it.
 pub fn Body.step(mut b: Body, m: Map, buttons: u8) -> bool {
-    let x = pressed(buttons, RIGHT) - pressed(buttons, LEFT)
-    let y = pressed(buttons, DOWN) - pressed(buttons, UP)
-    if x != 0 || y != 0 {
-        b.face = if y == 0 { if x > 0 { 0 } else { 4 } }
-            else if y > 0 { if x > 0 { 1 } else if x == 0 { 2 } else { 3 } }
-            else if x < 0 { 5 } else if x == 0 { 6 } else { 7 }
-        b.walk(m, x, y)
+    if heading(buttons) is .Some(head) {
+        b.head = head
+        b.walk(m)
     }
     b.spin(m)
     if b.cool > 0 { b.cool -= 1 }
@@ -171,7 +205,7 @@ pub struct Hunter {
     pub here: bool = false,
     pub online: bool = false,
     pub score: u64 = 0,
-    pub body: Body = Body { x: 0, y: 0, face: 2, cool: 0, swing: 255, nx: 0, ny: 0, dizzy: false },
+    pub body: Body = Body { x: 0, y: 0, head: 16, cool: 0, swing: 255, nx: 0, ny: 0, dizzy: false },
     /// The number of the last move used.
     pub ack: u16 = 0,
     /// UTF-8, `size` bytes of it.
@@ -183,6 +217,8 @@ pub struct Hunter {
     priv saved: u64 = 0,
     /// Steps since the last time they pressed something.
     priv still: u64 = 0,
+    /// Who came before has a smaller number.
+    priv since: u64 = 0,
 }
 
 pub fn Hunter.name(h: Hunter) -> str { std.text.from_utf8_slice(h.letters[0..std.num.min(h.size, 48)]) ?? "" }
@@ -218,8 +254,13 @@ pub fn Frog.height(f: Frog) -> u64 {
 pub struct Pond {
     pub phase: u8,
     pub map: Map,
-    /// Steps left of the match, or steps since it ended.
+    /// Steps left of the match, or until it starts by itself, or steps since it ended.
     pub left: u64,
+    /// For anybody: matches start by themselves.
+    pub open: bool,
+    /// The seat of who starts the matches of a room for friends.
+    pub host: u64,
+    priv visits: u64,
     pub hunters: [Hunter; 8],
     pub frogs: [Frog; 22],
     priv dice: u64,
@@ -231,7 +272,7 @@ pub struct Pond {
 /// Half of the seed is for the maps and the other for the frogs: everybody knows the number of the
 /// map, and with it nobody must know where the next frog comes out.
 pub fn Pond.new(seed: u64) -> Pond {
-    let p = Pond { phase: WAITING, map: Map.plain(0), left: 0, hunters: [Hunter {}; 8], frogs: [Frog {}; 22], dice: (seed & 0xffff_ffff) | 1, next: seed >> 32, steps: 0 }
+    let p = Pond { phase: WAITING, map: Map.plain(0), left: 0, open: false, host: 0, visits: 0, hunters: [Hunter {}; 8], frogs: [Frog {}; 22], dice: (seed & 0xffff_ffff) | 1, next: seed >> 32, steps: 0 }
     // The first numbers of two seeds that look alike also look alike.
     for _ in 0..8 { let _ = p.roll(2) }
     p.turn(p.next % LOOKS)
@@ -267,7 +308,9 @@ pub fn Pond.frogs_here(p: Pond) -> u64 {
 
 pub fn Pond.join(mut p: Pond, slot: u64, name: str) {
     if slot >= SEATS { return }
-    let h = Hunter { here: true, online: true, body: Body.start(slot) }
+    if p.players() == 0 { p.host = slot }
+    p.visits += 1
+    let h = Hunter { here: true, online: true, body: Body.start(slot), since: p.visits }
     let raw = std.bytes.of_str(name)
     if raw.len() <= 48 {
         for i in 0..raw.len() { h.letters[i] = raw[i] }
@@ -284,15 +327,22 @@ pub fn Pond.online(mut p: Pond, slot: u64, yes: bool) {
     p.hunters[slot].ack = 0
 }
 
-pub fn Pond.leave(mut p: Pond, slot: u64) { if slot < SEATS { p.hunters[slot] = Hunter {} } }
+pub fn Pond.leave(mut p: Pond, slot: u64) {
+    if slot >= SEATS { return }
+    p.hunters[slot] = Hunter {}
+    if slot != p.host { return }
+    // Who has been here longest is the next host.
+    let first = p.visits + 1
+    for i in 0..SEATS { if p.hunters[i].here && p.hunters[i].since < first { first = p.hunters[i].since; p.host = i } }
+}
 
-/// A message from a page: `1, number (2 bytes), buttons` is a move, and `2` starts a match.
-/// Anything else is ignored.
+/// A message from a page: `1, number (2 bytes), buttons` is a move, and `2` starts a match
+/// if it comes from the host. Anything else is ignored.
 pub fn Pond.input(mut p: Pond, slot: u64, data: [u8]) {
     if slot >= SEATS || !p.hunters[slot].here { return }
     if data.len == 1 && data[0] == 2 {
         p.hunters[slot].still = 0
-        p.start()
+        if slot == p.host && !p.open { p.start() }
     }
     if data.len == 4 && data[0] == 1 {
         let q = p.hunters[slot].queued
@@ -308,10 +358,17 @@ pub fn Pond.away(p: Pond, slot: u64) -> bool { slot < SEATS && p.hunters[slot].h
 
 priv fn Pond.start(mut p: Pond) {
     if p.phase == PLAYING || p.players() < 2 || (p.phase == RESULTS && p.left < ENJOY) { return }
-    if p.phase == RESULTS {
-        p.turn(p.map.look + 1)
-        for i in 0..FROGS { p.frogs[i] = Frog { rest: p.roll(20) } }
-    }
+    p.begin()
+}
+
+/// Another pond, with other frogs.
+priv fn Pond.renew(mut p: Pond) {
+    p.turn(p.map.look + 1)
+    for i in 0..FROGS { p.frogs[i] = Frog { rest: p.roll(20) } }
+}
+
+priv fn Pond.begin(mut p: Pond) {
+    if p.phase == RESULTS { p.renew() }
     p.phase = PLAYING
     p.left = MATCH
     // All from zero, and from their places.
@@ -332,6 +389,24 @@ pub fn Pond.tick(mut p: Pond) {
         if p.left == 0 { p.phase = RESULTS }
     } else if p.phase == RESULTS && p.left < 60_000 {
         p.left += 1
+    }
+    if p.open { p.follow() }
+}
+
+/// What nobody decides in a room for anybody: when a match starts.
+priv fn Pond.follow(mut p: Pond) {
+    let enough = p.players() >= 2
+    if p.phase == WAITING {
+        if !enough { p.left = 0 } else if p.left == 0 { p.left = SOON } else {
+            p.left -= 1
+            if p.left == 0 { p.begin() }
+        }
+    } else if p.phase == RESULTS && p.left >= NEXT {
+        if enough { p.begin() } else {
+            p.renew()
+            p.phase = WAITING
+            p.left = 0
+        }
     }
 }
 

@@ -6,6 +6,8 @@ const $ = (id) => document.getElementById(id);
 const W = 480, H = 270, STEP = 1000 / 30, STATE = 1000 / 15, SEATS = 8;
 const WAITING = 0, PLAYING = 1, RESULTS = 2;
 const LEFT = 1, RIGHT = 2, UP = 4, DOWN = 8, THROW = 16;
+// Steps from the end of a match to the next one, in a room for anybody: `NEXT` in pond.blood.
+const NEXT = 12 * 30;
 const LOOKS = 4, FACE = [24, 20];
 
 const { instance } = await WebAssembly.instantiateStreaming(fetch("hunt.wasm"), {});
@@ -57,6 +59,7 @@ const PROBLEMS = {
   "no-room": "There is no room with that code.",
   full: "That room is full. It holds 8.",
   "bad-name": "Enter a name of 1 to 12 letters.",
+  "not-allowed": "Choose another name. That one has a word we don’t allow.",
   expired: "Your seat is gone. Join again.",
   busy: "The server is full. Try again in a while.",
   "too-many": "Too many tries, or too many rooms. Wait a minute.",
@@ -72,9 +75,24 @@ const toMenu = (problem) => {
   w.hunt_quiet(quiet, random(), random() % LOOKS);
   say("notice", "");
   say("problem", problem ? PROBLEMS[problem] : "");
-  for (const id of ["create", "join"]) $(id).disabled = false;
+  for (const id of ENTER) $(id).disabled = false;
+  if (!problem || problem === "no-room") history.replaceState(null, "", location.pathname);
+  invite(new URLSearchParams(location.search).get("room"));
   show("menu");
 };
+
+// Who comes with a link wants to join: that is the first button, and the others come later.
+const ENTER = ["quick", "create", "join"];
+function invite(link) {
+  const code = (link ?? "").slice(0, 6).toUpperCase(), yes = /^[A-Z]{6}$/.test(code);
+  if (yes) $("code").value = code;
+  $("menu").classList.toggle("invited", yes);
+  $("join").classList.toggle("main", yes);
+  $("quick").classList.toggle("main", !yes);
+  say("join", yes ? `Join room ${code}` : "Join");
+  if (yes) { $("play").insertBefore($("join"), $("quick")); $("join").after($("create")); }
+  else { $("code").after($("join")); $("create").before($("quick")); }
+}
 
 const url = new URL(document.querySelector("meta[name=red-sync]").content || `//${location.hostname}:9443`, location.href);
 url.protocol = url.protocol.replace("http", "ws");
@@ -109,7 +127,7 @@ const net = connect(url.href, {
 
 const nameOf = (i) => new TextDecoder().decode(new Uint8Array(w.memory.buffer, inbox, w.hunt_name(client, i, inbox, 64)));
 const players = () => [...Array(SEATS).keys()].filter((i) => w.hunt_seat(client, i))
-  .map((i) => ({ i, name: nameOf(i), score: w.hunt_score(client, i), you: i === w.hunt_you(client), away: w.hunt_seat(client, i) === 2 }));
+  .map((i) => ({ i, name: nameOf(i), score: w.hunt_score(client, i), you: i === w.hunt_you(client), host: !w.hunt_open(client) && i === w.hunt_host(client), away: w.hunt_seat(client, i) === 2 }));
 
 // --- The sign ---
 
@@ -137,7 +155,7 @@ function table(list, all, points) {
     li.dataset.look = look;
     li.classList.toggle("away", p.away);
     li.classList.toggle("first", points && p.score > 0 && p.score === all[0].score);
-    const b = li.lastElementChild, before = b.textContent, now = points ? String(p.score) : "";
+    const b = li.lastElementChild, before = b.textContent, now = points ? String(p.score) : p.host ? "host" : "";
     if (before !== now) {
       b.textContent = now;
       if (Number(now) > Number(before) && !calm.matches) b.animate([{ transform: "scale(1.9)" }, { transform: "none" }], { duration: 380, easing: "cubic-bezier(.2, 1.6, .4, 1)" });
@@ -157,24 +175,33 @@ let shown = "";
 function refresh() {
   dress();
   const phase = w.hunt_phase(client), all = players();
-  const seconds = phase === PLAYING ? Math.ceil(w.hunt_left(client) / 30) : 0;
-  say("clock", phase === PLAYING ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` : "");
+  const open = w.hunt_open(client), host = all.find((p) => p.host);
+  // A room for anybody also counts down to its first match.
+  const seconds = phase === RESULTS ? 0 : Math.ceil(w.hunt_left(client) / 30);
+  say("clock", seconds ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` : "");
   $("clock").classList.toggle("soon", phase === PLAYING && seconds <= 10);
 
-  const now = JSON.stringify([phase, look, all]);
+  const now = JSON.stringify([phase, look, all, open]);
   if (now !== shown) {
     shown = now;
     const order = phase === WAITING ? all : all.toSorted((a, b) => b.score - a.score || a.i - b.i);
     // The table is there while the match is. Then there is only who won.
     if (phase === RESULTS) $("scores").replaceChildren(); else table($("scores"), order, phase === PLAYING);
     $("start").disabled = all.length < 2;
-    say("wait", all.length < 2 ? "Waiting for one more player. Share the code." : `${all.length} players. Ready to start.`);
+    $("start").hidden = $("again").hidden = open || !host?.you;
+    say("wait", open ? (all.length < 2 ? "Looking for another player. Catch frogs while you wait, or share the link." : "The match is about to start.")
+      : all.length < 2 ? "Waiting for one more player. Share the link."
+      : host?.you ? `${all.length} players. Ready to start.` : `Waiting for ${host?.name} to start.`);
     if (phase === RESULTS) {
       const best = order.filter((p) => p.score === order[0].score);
       say("winner", best.length > 1 ? "It’s a tie!" : best[0].you ? "You win!" : `${best[0].name} wins`);
       table($("ranking"), order, true);
       $("again").disabled = all.length < 2;
     } else $("ranking").replaceChildren();
+  }
+  if (phase === RESULTS) {
+    say("next", all.length < 2 ? "Everybody else left."
+      : open ? `Next match in ${Math.max(Math.ceil((NEXT - w.hunt_left(client)) / 30), 0)}` : host?.you ? "" : `Waiting for ${host?.name} to play again.`);
   }
   const before = document.body.dataset.screen;
   show(["lobby", "playing", "results"][phase]);
@@ -184,8 +211,7 @@ function refresh() {
 
 // --- Menu ---
 
-const wanted = new URLSearchParams(location.search).get("room");
-if (wanted) $("code").value = wanted.slice(0, 6).toUpperCase();
+invite(new URLSearchParams(location.search).get("room"));
 try { $("name").value = localStorage.getItem("name") ?? ""; } catch { /* private window */ }
 
 $("play").addEventListener("submit", (e) => {
@@ -194,17 +220,30 @@ $("play").addEventListener("submit", (e) => {
   // Enter in the code box means "join".
   const joining = e.submitter === $("join") || (document.activeElement === $("code") && code !== "");
   if (!name) { say("problem", PROBLEMS["bad-name"]); return $("name").focus(); }
+  const letters = new TextEncoder().encode(name).slice(0, 256);
+  new Uint8Array(w.memory.buffer, inbox, letters.length).set(letters);
+  if (!w.hunt_decent(inbox, letters.length)) { say("problem", PROBLEMS["not-allowed"]); return $("name").focus(); }
   if (joining && !/^[A-Z]{6}$/.test(code)) { say("problem", "The code has 6 letters."); return $("code").focus(); }
   try { localStorage.setItem("name", name); } catch { /* private window */ }
   say("problem", "");
-  for (const id of ["create", "join"]) $(id).disabled = true;
-  if (joining) net.join(code, name); else net.create(name);
+  for (const id of ENTER) $(id).disabled = true;
+  if (joining) net.join(code, name); else if (e.submitter === $("create")) net.create(name); else net.play(name);
 });
 
 const start = () => net.send(Uint8Array.of(2));
 $("start").addEventListener("click", start);
 $("again").addEventListener("click", start);
-$("exit").addEventListener("click", () => { net.leave(); history.replaceState(null, "", location.pathname); $("code").value = ""; toMenu(); $("create").focus(); });
+let sure = 0;
+const calmDown = () => { clearTimeout(sure); sure = 0; say("quit", "Leave"); };
+for (const b of document.querySelectorAll(".leave")) b.addEventListener("click", () => {
+  // In a match, one touch by mistake would lose the points.
+  if (b.id === "quit" && !sure) { say("quit", "Sure?"); sure = setTimeout(calmDown, 3000); return; }
+  calmDown();
+  net.leave();
+  $("code").value = "";
+  toMenu();
+  $("name").focus({ preventScroll: true });
+});
 $("share").addEventListener("click", async () => {
   const link = location.href;
   try {
@@ -222,8 +261,11 @@ $("share").addEventListener("click", async () => {
 
 const KEYS = { ArrowLeft: LEFT, KeyA: LEFT, ArrowRight: RIGHT, KeyD: RIGHT, ArrowUp: UP, KeyW: UP, ArrowDown: DOWN, KeyS: DOWN, Space: THROW };
 // `tapped` keeps a press that starts and ends between two steps.
-let held = 0, tapped = 0, stick = 0, thumb = false;
-function release() { held = tapped = stick = 0; thumb = false; $("stick").firstElementChild.style.translate = ""; }
+let held = 0, tapped = 0, stick = 0;
+// The fingers: one that walks, and one for the net.
+let walker = null, thumb = null;
+function rest() { walker = null; stick = 0; $("stick").style.translate = $("stick").firstElementChild.style.translate = ""; $("stick").classList.remove("on"); }
+function release() { held = tapped = 0; thumb = null; $("throw").classList.remove("on"); rest(); }
 
 addEventListener("keydown", (e) => {
   const bit = KEYS[e.code];
@@ -238,22 +280,45 @@ addEventListener("keyup", (e) => { held &= ~(KEYS[e.code] ?? 0); });
 addEventListener("blur", release);
 document.addEventListener("visibilitychange", () => { if (document.hidden) release(); });
 
+// The stick goes to where the finger touches, and follows it, so nobody has to look for it. The left
+// half of the screen walks and the right one throws.
+const REACH = 46, STILL = 9;
 const aim = (e) => {
-  const r = $("stick").getBoundingClientRect();
-  const x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2, far = Math.hypot(x, y);
-  const k = far > 50 ? 50 / far : 1;
-  $("stick").firstElementChild.style.translate = `${x * k}px ${y * k}px`;
-  if (far < 14) return (stick = 0);
-  stick = [RIGHT, RIGHT | DOWN, DOWN, DOWN | LEFT, LEFT, LEFT | UP, UP, UP | RIGHT][(Math.round(Math.atan2(y, x) / (Math.PI / 4)) + 8) % 8];
+  let x = e.clientX - walker.x, y = e.clientY - walker.y;
+  const far = Math.hypot(x, y);
+  if (far > REACH) {
+    const over = 1 - REACH / far;
+    walker.x += x * over; walker.y += y * over;
+    x -= x * over; y -= y * over;
+  }
+  $("stick").style.translate = `${walker.x - walker.home.x}px ${walker.y - walker.home.y}px`;
+  $("stick").firstElementChild.style.translate = `${x}px ${y}px`;
+  stick = far < STILL ? 0 : w.hunt_stick((Math.round(Math.atan2(y, x) / (Math.PI / 32)) + 64) % 64);
 };
-$("stick").addEventListener("pointerdown", (e) => { e.preventDefault(); $("stick").setPointerCapture(e.pointerId); aim(e); });
-$("stick").addEventListener("pointermove", (e) => { if ($("stick").hasPointerCapture(e.pointerId)) aim(e); });
-for (const end of ["pointerup", "pointercancel"]) {
-  $("stick").addEventListener(end, () => { stick = 0; $("stick").firstElementChild.style.translate = ""; });
-  $("throw").addEventListener(end, () => { thumb = false; });
-}
-$("throw").addEventListener("pointerdown", (e) => { e.preventDefault(); $("throw").setPointerCapture(e.pointerId); thumb = true; tapped |= THROW; });
-addEventListener("contextmenu", (e) => { if (e.target.closest("#controls, #pond")) e.preventDefault(); });
+const stage = $("stage");
+stage.addEventListener("pointerdown", (e) => {
+  if (!inRoom || e.pointerType === "mouse" || document.body.dataset.screen === "results" || e.target.closest("button, #room")) return;
+  e.preventDefault();
+  if (e.target.closest("#throw") || e.clientX > innerWidth / 2) {
+    if (thumb !== null) return;
+    thumb = e.pointerId;
+    tapped |= THROW;
+    $("throw").classList.add("on");
+    if (w.hunt_cool(client) === 0) navigator.vibrate?.(12);
+  } else if (!walker) {
+    const r = $("stick").getBoundingClientRect();
+    walker = { id: e.pointerId, x: e.clientX, y: e.clientY, home: { x: r.left + r.width / 2, y: r.top + r.height / 2 } };
+    $("stick").classList.add("on");
+    aim(e);
+  } else return;
+  stage.setPointerCapture(e.pointerId);
+});
+stage.addEventListener("pointermove", (e) => { if (walker?.id === e.pointerId) aim(e); });
+for (const end of ["pointerup", "pointercancel"]) stage.addEventListener(end, (e) => {
+  if (walker?.id === e.pointerId) rest();
+  if (thumb === e.pointerId) { thumb = null; $("throw").classList.remove("on"); }
+});
+addEventListener("contextmenu", (e) => { if (e.target.closest("#stage") && inRoom) e.preventDefault(); });
 
 // --- Each frame ---
 
@@ -262,7 +327,8 @@ let last = performance.now(), late = 0, ready = -1;
 
 const step = () => {
   if (!inRoom) { w.hunt_quiet_step(quiet, client); stateAt = last; return; }
-  const buttons = held | stick | tapped | (thumb ? THROW : 0);
+  const keys = held | tapped | (thumb !== null ? THROW : 0);
+  const buttons = stick ? stick | (keys & THROW) : keys;
   tapped = 0;
   const n = w.hunt_move(client, buttons);
   net.send(Uint8Array.of(1, n & 255, n >> 8, buttons));

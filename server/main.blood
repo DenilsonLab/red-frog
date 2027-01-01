@@ -19,6 +19,8 @@ struct Match { pond: pond.Pond }
 
 impl red_sync.Game for Match {
     fn fresh(seed: u64) -> Self { Match { pond: pond.Pond.new(seed) } }
+    fn welcome_all(mut g: Self) { g.pond.open = true }
+    fn allows(name: str) -> bool { pond.decent(name) }
     fn join(mut g: Self, slot: u64, name: str) { g.pond.join(slot, name) }
     fn online(mut g: Self, slot: u64, yes: bool) { g.pond.online(slot, yes) }
     fn leave(mut g: Self, slot: u64) { g.pond.leave(slot) }

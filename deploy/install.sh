@@ -68,6 +68,8 @@ done
 for folder in web lib lib64; do
   rm -rf "${opt:?}/$folder.new"
   cp -r "$folder" "$opt/$folder.new"
+  # Links that people share need the whole address of their picture.
+  if [ "$folder" = web ]; then sed -i "s|content=\"share.png|content=\"https://$domain/share.png|" "$opt/web.new/index.html"; fi
   rm -rf "${opt:?}/$folder"
   mv "$opt/$folder.new" "$opt/$folder"
 done

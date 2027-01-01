@@ -69,7 +69,7 @@ try {
 
   const zoe = await open("Zoë", devices["iPhone 13"], `?room=${code}`);
   const lou = await open("Lou", { viewport: { width: 1000, height: 700 } }, `?room=${code}`);
-  await zoe.tap("#join"); await lou.press("#code", "Enter");
+  await zoe.tap("#join"); await lou.press("#name", "Enter");
   await Promise.all([screen(zoe, "lobby"), screen(lou, "lobby")]);
   const wrong = await open("Nobody", {}, "?room=QQQQQQ");
   await wrong.click("#join");
@@ -97,6 +97,12 @@ try {
   }
   console.log("pass the page explains why a player is out");
 
+  // Only Ann opened the room. Eve tries to start it without the button.
+  assert.ok(await zoe.isHidden("#start") && await lou.isHidden("#start"), "only the host has the button");
+  await eve.evaluate(() => globalThis.wire.send(Uint8Array.of(4, 2)));
+  await sleep(400);
+  assert.equal(await ann.getAttribute("body", "data-screen"), "lobby");
+  console.log("pass only who opened the room can start");
   await ann.click("#start");
   await Promise.all([ann, zoe, lou, eve].map((p) => screen(p, "playing")));
   const started = Date.now();
@@ -179,7 +185,7 @@ try {
   if (shots) { await ann.screenshot({ path: `${shots}/results.png` }); await zoe.screenshot({ path: `${shots}/results-phone.png` }); }
 
   await sleep(2100);
-  await lou.click("#again");
+  await ann.click("#again");
   await Promise.all([ann, zoe, lou].map((p) => screen(p, "playing")));
   assert.ok((await scores(ann)).every((x) => x.endsWith("0")));
   await lou.reload(); // leaves, and its seat waits for it
