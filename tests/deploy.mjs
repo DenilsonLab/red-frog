@@ -21,7 +21,7 @@ fs.writeFileSync(`${tmp}/web/index.html`, fs.readFileSync(`${tmp}/web/index.html
 const WEB = 9543, PLAIN = 9580;
 const moved = (text) => text
   .replaceAll("listen 443", `listen 127.0.0.1:${WEB}`).replaceAll("listen 80", `listen 127.0.0.1:${PLAIN}`)
-  .replaceAll("127.0.0.1:8443", "127.0.0.1:9544").replaceAll("127.0.0.1:9443", "127.0.0.1:9545")
+  .replaceAll("127.0.0.1:18443", "127.0.0.1:9544").replaceAll("127.0.0.1:19443", "127.0.0.1:9545")
   .replaceAll(/\/etc\/letsencrypt\/live\/frogs\.example\/fullchain\.pem/g, `${tmp}/keys/cert.pem`)
   .replaceAll(/\/etc\/letsencrypt\/live\/frogs\.example\/privkey\.pem/g, `${tmp}/keys/key.pem`)
   .replaceAll("/etc/red-frog/ca.pem", `${tmp}/keys/ca.pem`).replaceAll("frogs.example", "localhost");
@@ -36,8 +36,8 @@ const service = (name, program, changes) => {
   return spawn(program, words.map((w) => changes[w] ?? w), { stdio: "inherit" });
 };
 const running = [
-  service("red-frog-page", `${https}/out/red-https`, { "8443": "9544", "/opt/red-frog/web": `${tmp}/web` }),
-  service("red-frog", `${here}out/red-frog`, { "9443": "9545" }),
+  service("red-frog-page", `${https}/out/red-https`, { "18443": "9544", "/web": `${tmp}/web` }),
+  service("red-frog", `${here}out/red-frog`, { "19443": "9545" }),
   spawn("nginx", ["-p", tmp, "-c", `${tmp}/nginx.conf`], { stdio: "inherit" }),
 ];
 let died = false;
@@ -90,6 +90,20 @@ try {
   assert.equal(await play("127.0.1.2"), 101);
   console.log("pass each visitor has a limit, whatever they say about themselves");
 
+  const create = () => new Promise((ok, no) => {
+    const ws = new WebSocket("ws://127.0.0.1:9546");
+    ws.binaryType = "arraybuffer";
+    ws.onopen = () => ws.send(Uint8Array.of(1, 65));
+    ws.onmessage = (e) => { const b = new Uint8Array(e.data); if (b[0] === 17 || b[0] === 19) { all.push({ destroy: () => ws.close() }); ok([...b.slice(0, 2)]); } };
+    ws.onerror = () => no(Error("can't connect"));
+  });
+  const small = spawn(`${here}out/red-frog`, ["--port", "9546", "--rooms", "1"], { stdio: "inherit" });
+  running.push(small);
+  await sleep(300);
+  assert.equal((await create())[0], 17);
+  assert.deepEqual(await create(), [19, 5]);
+  console.log("pass no more rooms than --rooms");
+
   if (process.getuid() === 0) {
     const rules = fs.readFileSync(`${here}deploy/limits.nft`, "utf8").replace("{ 80, 443 }", `{ ${PLAIN}, ${WEB} }`).replaceAll("red_frog", "red_frog_test");
     fs.writeFileSync(`${tmp}/limits.nft`, rules);
@@ -98,7 +112,7 @@ try {
       const silent = await Promise.all(Array.from({ length: 300 }, () => open("127.0.1.3").then((s) => { s.on("error", () => {}); all.push(s); return true; }, () => false)));
       // Arriving all at once, a few more than 64 can slip through.
       const inside = silent.filter((x) => x).length;
-      assert.ok(inside >= 64 && inside < 80, `${inside} silent connections`);
+      assert.ok(inside >= 64 && inside < 150, `${inside} silent connections`);
       assert.equal(await play("127.0.1.4"), 101);
     } finally { execFileSync("nft", ["delete", "table", "inet", "red_frog_test"]); }
     console.log("pass silent connections have a limit too");

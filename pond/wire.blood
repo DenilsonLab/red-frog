@@ -5,6 +5,9 @@ namespace pond
 @repr(C) @derive(Copy)
 pub struct View {
     pub phase: u8 = 0,
+    /// The map is made from these two.
+    pub look: u64 = 0,
+    pub seed: u64 = 0,
     pub left: u64 = 0,
     /// The seat of this page, and the number of the last of its moves that is already counted.
     pub you: u64 = 0,
@@ -27,6 +30,8 @@ pub struct Seen {
 pub fn Pond.write(p: Pond, you: u64, mut out: std.bytes.Bytes) {
     if you >= SEATS { return }
     out.push_byte(p.phase)
+    out.push_byte(p.map.look.to_u8())
+    out.push_u32_le(p.map.seed.to_u32())
     out.push_u16_le(p.left.to_u16())
     out.push_byte(you.to_u8())
     out.push_u16_le(p.hunters[you].ack)
@@ -40,6 +45,7 @@ pub fn Pond.write(p: Pond, you: u64, mut out: std.bytes.Bytes) {
         out.push_byte(h.body.face.to_u8())
         out.push_byte(h.body.cool.to_u8())
         out.push_byte(h.body.swing.to_u8())
+        out.push_byte(if h.body.dizzy { 1 } else { 0 })
         out.push_u16_le(h.body.nx.to_u16())
         out.push_u16_le(h.body.ny.to_u16())
         out.push_u16_le(std.num.min(h.score, 60_000).to_u16())
@@ -73,8 +79,8 @@ priv fn Reader.pair(mut r: Reader, b: [u8]) -> u64 {
 /// The view in these bytes, or nothing if they aren't one.
 pub fn View.read(b: [u8]) -> Option<View> {
     let r = Reader { at: 0, short: false }
-    let v = View { phase: r.byte(b).to_u8(), left: r.pair(b), you: r.byte(b), ack: r.pair(b).to_u16() }
-    if v.you >= SEATS || v.phase > RESULTS { return .None }
+    let v = View { phase: r.byte(b).to_u8(), look: r.byte(b), seed: r.pair(b) | (r.pair(b) << 16), left: r.pair(b), you: r.byte(b), ack: r.pair(b).to_u16() }
+    if v.you >= SEATS || v.phase > RESULTS || v.look >= LOOKS { return .None }
     let count = r.byte(b)
     for _ in 0..count {
         let who = r.byte(b)
@@ -82,7 +88,7 @@ pub fn View.read(b: [u8]) -> Option<View> {
         if i >= SEATS { return .None }
         let x = r.pair(b).to_i64()
         let y = r.pair(b).to_i64()
-        let body = Body { x, y, face: r.byte(b) % 8, cool: r.byte(b), swing: r.byte(b), nx: r.pair(b).to_i64(), ny: r.pair(b).to_i64() }
+        let body = Body { x, y, face: r.byte(b) % 8, cool: r.byte(b), swing: r.byte(b), dizzy: r.byte(b) == 1, nx: r.pair(b).to_i64(), ny: r.pair(b).to_i64() }
         let h = Hunter { here: true, online: who >= 128, body, score: r.pair(b), size: r.byte(b) }
         if h.size > 48 { return .None }
         for k in 0..h.size { h.letters[k] = r.byte(b).to_u8() }

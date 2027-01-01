@@ -1,0 +1,66 @@
+/// The colors of each pond. The page asks for them, so they are only here.
+namespace client
+
+@repr(C) @derive(Copy)
+pub struct Theme {
+    pub water: u32,
+    pub leaf: u32,
+    pub wood: u32,
+    pub grass: u32,
+    pub frog: u32,
+    pub belly: u32,
+    pub gold: u32,
+    pub flower: u32,
+    pub foam: u32,
+    pub ink: u32,
+    pub seats: [u32; 8],
+}
+
+/// A color written as in CSS, such as `0xd94e4e`.
+priv fn hex(rgb: u32) -> u32 { redraw.rgb(rgb >> 16 & 255, rgb >> 8 & 255, rgb & 255) }
+
+priv fn hexes(all: [u32; 8]) -> [u32; 8] {
+    let out = all
+    for i in 0..8u64 { out[i] = hex(all[i]) }
+    out
+}
+
+/// `a` to `b`, with `t` from 0 to 256.
+pub fn blend(a: u32, b: u32, t: u32) -> u32 {
+    let k = std.num.min(t, 256)
+    let low = ((a & 0xff00ff) * (256 - k) + (b & 0xff00ff) * k) >> 8 & 0xff00ff
+    let mid = ((a >> 8 & 0xff) * (256 - k) + (b >> 8 & 0xff) * k) & 0xff00
+    0xff00_0000 | low | mid
+}
+
+priv fn darker(c: u32, t: u32) -> u32 { blend(c, redraw.rgb(18, 18, 38), t) }
+priv fn lighter(c: u32, t: u32) -> u32 { blend(c, redraw.rgb(255, 250, 226), t) }
+
+pub fn theme(look: u64) -> Theme {
+    match look % pond.LOOKS {
+        0 => Theme {
+            water: hex(0x3a7d8c), leaf: hex(0x6bae66), wood: hex(0x8b5a2b), grass: hex(0x7fb45a),
+            frog: hex(0xd94e4e), belly: hex(0xf7e3c6), gold: hex(0xf4c542), flower: hex(0xf5a9c4), foam: hex(0xa9dcd8), ink: hex(0x2a1c1c),
+            // Red, blue, yellow and purple. Then orange, white, pink and charcoal.
+            seats: hexes([0xdc4540, 0x3f7bd0, 0xf0c23c, 0x8f55b8, 0xe8843a, 0xf2ecdc, 0xee8fb4, 0x4a4a5c]),
+        },
+        1 => Theme {
+            water: hex(0x4e7a6e), leaf: hex(0x8fa86c), wood: hex(0x7a4e32), grass: hex(0xa39a55),
+            frog: hex(0xc84b31), belly: hex(0xf2dec2), gold: hex(0xe8b23a), flower: hex(0xf2dec2), foam: hex(0xb4cfb4), ink: hex(0x2c1a14),
+            // Terracotta, cyan, mustard and lavender. Then ruby, cream, rose and navy.
+            seats: hexes([0xcf6a42, 0x42b7c4, 0xdcaa30, 0xab97da, 0xa02f42, 0xf0e4ca, 0xe69aa6, 0x3d5284]),
+        },
+        2 => Theme {
+            water: hex(0x7aa8b2), leaf: hex(0x9bc491), wood: hex(0x9c6d75), grass: hex(0xb9cb8c),
+            frog: hex(0xe05a6d), belly: hex(0xfff1e6), gold: hex(0xf7c95e), flower: hex(0xffc4d2), foam: hex(0xdff1ee), ink: hex(0x46303e),
+            // Coral, sky, cream and lilac. Then mint, berry, tangerine and navy.
+            seats: hexes([0xf27e68, 0x58b4ea, 0xfff0c0, 0xb796e2, 0x6fd8b4, 0xb0476e, 0xf5a84c, 0x52629c]),
+        },
+        _ => Theme {
+            water: hex(0x2f4858), leaf: hex(0x4f7765), wood: hex(0x6d597a), grass: hex(0x41604f),
+            frog: hex(0xb83b4a), belly: hex(0xf4d58d), gold: hex(0xffc94d), flower: hex(0xe7a6c4), foam: hex(0x6d94a0), ink: hex(0x141a26),
+            // Vermilion, turquoise, amber and plum. Then ivory, sky, rose and moss.
+            seats: hexes([0xe5552f, 0x2fc5b6, 0xf2b33c, 0xa562aa, 0xf1e9d8, 0x6fa8e8, 0xf08ca4, 0xa4be5a]),
+        },
+    }
+}

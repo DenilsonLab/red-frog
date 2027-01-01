@@ -1,0 +1,120 @@
+/// Thousands of maps, so that none of them spoils a match.
+namespace pond
+
+/// Every place where somebody fits, in steps of 8 pixels, that can be reached from the first seat.
+priv fn reached(m: Map) -> Vec<bool> {
+    let seen: Vec<bool> = Vec.filled(60 * 34, false)
+    let (sx, sy) = start_spot(0)
+    let next: Vec<(i64, i64)> = [(sx / 8, sy / 8)]
+    while !next.is_empty() {
+        let (x, y) = next.pop() ?? (0, 0)
+        if x * 8 * UNIT < SIDE || x * 8 * UNIT > WIDTH - SIDE || y * 8 * UNIT < TOP || y * 8 * UNIT > BOTTOM { continue }
+        let i = (y * 60 + x).to_u64()
+        if seen[i] || !m.fits(x * 8 * UNIT, y * 8 * UNIT) { continue }
+        seen[i] = true
+        next.push((x + 1, y))
+        next.push((x - 1, y))
+        next.push((x, y + 1))
+        next.push((x, y - 1))
+    }
+    seen
+}
+
+priv fn sound(seed: u64, look: u64) {
+    let m = Map.new(seed, look)
+    for slot in 0..SEATS {
+        let b = Body.start(slot)
+        assert m.fits(b.x, b.y)
+    }
+    let seen = reached(m)
+    for y in 4..=32i64 {
+        for x in 2..=58i64 {
+            // There is a way to everywhere where somebody fits.
+            if m.fits(x * 8 * UNIT, y * 8 * UNIT) { assert seen[(y * 60 + x).to_u64()] }
+        }
+    }
+    // A frog anywhere, also on a rock, is under the net of somebody.
+    for y in 2..ROWS - 1 {
+        for x in 1..COLS - 1 {
+            let caught = false
+            for face in 0..8u64 {
+                for far in [34i64, 24, 48] {
+                    let (dx, dy) = toward(face, far)
+                    let (hx, hy) = ((x * CELL + 8 + dx) / 8, (y * CELL + 8 + dy) / 8)
+                    if hx >= 2 && hx <= 58 && hy >= 4 && hy <= 32 && seen[(hy * 60 + hx).to_u64()] { caught = true }
+                }
+            }
+            assert caught
+        }
+    }
+    let lilies: u64 = 0
+    for l in m.lilies {
+        if l.r == 0 { continue }
+        lilies += 1
+        assert l.x - l.r > 14 && l.x + l.r < 466 && l.y - l.r > 26 && l.y + l.r < 262
+    }
+    assert lilies >= 7
+    if m.whirls[0].x > 0 {
+        for w in m.whirls { assert m.fits(w.x * UNIT, w.y * UNIT) && m.at(w.x, w.y) == OPEN }
+        assert far2(m.whirls[0].x, m.whirls[0].y, m.whirls[1].x, m.whirls[1].y) > 4 * 11 * 11
+    }
+}
+
+test "no map leaves anybody or any frog out of reach" (seed: u64) {
+    for k in 0..40u64 { sound(seed * 1000 + k, k) }
+}
+
+test "the same number makes the same map, and another number another map" {
+    let (same, other) = (true, false)
+    let (a, b, c) = (Map.new(77, 1), Map.new(77, 1), Map.new(78, 1))
+    for i in 0..510u64 { if a.cells[i] != b.cells[i] { same = false }; if a.cells[i] != c.cells[i] { other = true } }
+    for i in 0..558u64 { if a.depths[i] != b.depths[i] { same = false } }
+    for i in 0..LILIES { if a.lilies[i] != b.lilies[i] { same = false } }
+    assert same && other
+}
+
+test "nobody gets into a rock, from any side" (seed: u64, mut t: std.Tape) {
+    let m = Map.new(seed + 900, seed)
+    let b = Body.start(t.pick(8))
+    let buttons: u8 = 0
+    for n in 0..900u64 {
+        if n % 8 == 0 { buttons = t.pick(16).to_u8() }
+        let _ = b.step(m, buttons)
+        assert m.fits(b.x, b.y) && b.x >= SIDE && b.x <= WIDTH - SIDE && b.y >= TOP && b.y <= BOTTOM
+    }
+}
+
+test "planks are faster and reeds slower" {
+    let m = Map.plain(0)
+    for (kind, pace) in [(OPEN, SPEED), (WOOD, RUN), (REEDS, WADE)] {
+        for i in 0..510u64 { m.cells[i] = kind }
+        let b = Body.at(100 * UNIT, 100 * UNIT)
+        let _ = b.step(m, RIGHT)
+        assert b.x == 100 * UNIT + pace
+    }
+}
+
+test "a rock stops who walks into it, and its corner lets them around" {
+    let m = Map.plain(0)
+    m.put(Thing { kind: ROCK, x: 10, y: 8, w: 2, h: 2 })
+    let b = Body.at(140 * UNIT, 144 * UNIT)
+    for _ in 0..60 { let _ = b.step(m, RIGHT) }
+    assert b.x < 160 * UNIT && b.y == 144 * UNIT
+    b = Body.at(140 * UNIT, 127 * UNIT)
+    for _ in 0..60 { let _ = b.step(m, RIGHT) }
+    assert b.x > 200 * UNIT && b.y < 128 * UNIT
+}
+
+test "a whirlpool takes to the other one, once" {
+    let m = Map.plain(0)
+    m.whirls = [Spot { x: 100, y: 100 }, Spot { x: 300, y: 200 }]
+    let b = Body.at(80 * UNIT, 100 * UNIT)
+    for _ in 0..6 { let _ = b.step(m, RIGHT) }
+    assert b.x >= 300 * UNIT && b.y == 200 * UNIT
+    for _ in 0..30 { let _ = b.step(m, 0) }
+    assert b.x >= 300 * UNIT
+    // Out, and in again: back to the first one.
+    for _ in 0..8 { let _ = b.step(m, RIGHT) }
+    for _ in 0..8 { let _ = b.step(m, LEFT) }
+    assert b.x < 120 * UNIT
+}

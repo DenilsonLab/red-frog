@@ -1,4 +1,4 @@
-# Guide to Frog Hunt
+# Guide to Red Frog Hunt
 
 **English** · [Español](GUIDE.es.md)
 
@@ -17,10 +17,14 @@ How to play, how to start it on your computer, how to play with friends, and how
 
 The net lands in front of you, where the dashed circle is, and takes one second to be ready again. The dashed circle comes back when it is.
 
-- A green frog is 1 point. A golden one is 3, and it is faster and sees you from farther away.
+- A red frog is 1 point. A golden one is 3, and it is faster and sees you from farther away.
 - Frogs jump away when you come near, and then rest for a moment. That is the time to throw.
 - One net can catch several frogs.
-- A match is 90 seconds. Then you see who won, and **Play again** starts another one in the same room.
+- Rocks, logs, bushes and lanterns are in the way: go around them. Frogs can jump on them, and your net reaches them there.
+- You run on planks, and go slowly among reeds.
+- If there are two whirlpools, one takes you to the other. To use it again, walk out first.
+- The table at the side has the points of this match, in order. It goes away when the match ends.
+- A match is 90 seconds. Then you see who won, and **Play again** starts another one in the same room, in another pond.
 
 If your connection is cut, you have 10 seconds to come back, and the page tries by itself. Don't reload it: that gives you a new seat with 0 points. If you press nothing for 5 minutes, you lose your seat.
 
@@ -89,14 +93,16 @@ If it doesn't open, look at the firewall of your computer: it must let in ports 
 
 ### On the internet
 
-> `tests/deploy.mjs` tries the files of [`deploy/`](../deploy) on one computer: a match in two browsers through nginx, and the limits. The services were only checked with `systemd-analyze`, and nobody has put the game on the internet yet.
+**For a small server, or one that you share with other projects, use [a tunnel of Cloudflare](SERVER.md).** It is less work, and it doesn't touch your web server. What follows is for a server of its own, with nginx.
+
+> `tests/deploy.mjs` tries the files of [`deploy/`](../deploy) on one computer: a match in two browsers through nginx, and the limits. The services were tried in a virtual machine.
 
 nginx goes in front, with the real certificate. The page and the match server stay behind it, closed to the outside. You need a Linux server with systemd, nginx and nftables, a domain, ports 80 and 443 open, and a certificate of Let's Encrypt for the domain.
 
 Write your domain in place of `frogs.example`:
 
 ```bash
-./build.sh /play
+deploy/pack.sh
 ../red-https/scripts/dev-cert.sh out/cert
 DOMAIN=frogs.example
 mkdir -p out/deploy
@@ -105,10 +111,10 @@ for f in nginx.conf red-frog.service red-frog-page.service; do sed "s/frogs\.exa
 
 ```bash
 sudo mkdir -p /opt/red-frog /etc/red-frog
-sudo cp -r out/red-frog ../red-https/out/red-https out/web /opt/red-frog/
+(cd out/red-frog-server && sudo cp -r red-frog red-https web lib lib64 /opt/red-frog/)
 sudo install -m 644 out/cert/cert.pem out/cert/ca.pem /etc/red-frog/
 sudo install -m 600 out/cert/key.pem /etc/red-frog/
-sudo cp out/deploy/*.service /etc/systemd/system/
+sudo cp out/deploy/*.service deploy/frogs.slice /etc/systemd/system/
 sudo cp out/deploy/nginx.conf /etc/nginx/conf.d/red-frog.conf
 ```
 
@@ -124,13 +130,14 @@ What each file does:
 | File | What for |
 |---|---|
 | `nginx.conf` | The certificate, and who each visitor is. Puts the page in `/` and the matches in `/play` |
-| `red-frog.service`, `red-frog-page.service` | Start both programs with the machine, and again if they end. They can't write anywhere |
+| `red-frog.service`, `red-frog-page.service` | Start both programs with the machine, and again if they end. They only see `/opt/red-frog`, and can't write or connect to anything |
+| `frogs.slice` | What both can take: 60% of one processor and 320 MB. For a server of its own, raise it |
 | `limits.nft` | At most 64 connections from each address, also the silent ones, which nginx doesn't count |
 
 Know this before you do it:
 
 - **Load `limits.nft` after each restart of the machine**, or include it in `/etc/nftables.conf`.
-- Each address can have 32 players and 8 rooms. A school or an office shares one address: for more, add `--per-address 128` to `red-frog.service`, and raise the 64 of `nginx.conf` and of `limits.nft`.
+- There are 20 rooms: change `--rooms` in `red-frog.service`. Each address can have 32 players and 8 rooms. A school or an office shares one address: for more, add `--per-address 128` to `red-frog.service`, and raise the 64 of `nginx.conf` and of `limits.nft`.
 - Each player uses two connections of nginx. Its usual `worker_connections 768` is enough for about 380 players for each of its processes.
 - The certificate between nginx and the page lasts 90 days. Before that, run `dev-cert.sh`, copy its three files again, restart `red-frog-page` and reload nginx.
 - A restart of `red-frog` ends the matches.
@@ -139,21 +146,21 @@ Know this before you do it:
 
 ## Change the game
 
-After each change, run `./build.sh`, and start `out/red-frog` and the page again. Everybody must reload the page.
+After each change, run `./build.sh`, and start `out/red-frog` and the page again. Everybody must reload the page: each file is asked for with its hash, so nobody gets an old one.
 
 | To get | In | Change | To |
 |---|---|---|---|
 | Matches of 60 seconds | `pond/pond.blood` | `MATCH: u64 = 90 * 30` | `MATCH: u64 = 60 * 30` |
-| Green frogs of 2 points and golden ones of 5 | `pond/pond.blood` | `if f.gold { 3 } else { 1 }` | `if f.gold { 5 } else { 2 }` |
+| Red frogs of 2 points and golden ones of 5 | `pond/pond.blood` | `if f.gold { 3 } else { 1 }` | `if f.gold { 5 } else { 2 }` |
 | About twice as many golden frogs | `pond/pond.blood` | `p.roll(6) == 0` | `p.roll(3) == 0` |
 | Faster hunters | `pond/pond.blood` | `SPEED: i64 = 40` | `SPEED: i64 = 60` |
-| Red frogs in place of green | `client/draw.blood` | `c(122, 200, 62), c(196, 240, 130), c(28, 78, 36)` | `c(230, 90, 60), c(255, 170, 140), c(90, 20, 20)` |
+| Green frogs in the first look | `client/theme.blood` | `frog: hex(0xd94e4e)` | `frog: hex(0x7ac83e)` |
+| Maps with fewer things in the way | `pond/map.blood` | `let wanted = 6 + dice.roll(4)` | `let wanted = 2 + dice.roll(3)` |
 | Another text on a button | `web/index.html` | `Create a room` | What you want |
-| A darker page around the pond | `web/style.css` | `--deep: #1a5c68` | `--deep: #0d3038` |
 
-The color of each player is in two places, and both must be the same: `RIBBONS` in `client/draw.blood`, and `RIBBONS` in `web/game.js`.
+The colors of the four looks, also the ones of the players and of the page, are in `client/theme.blood`.
 
-`blood test pond/ client/` checks the rules. After you change the length or the points it fails where the old value is written: put the new one in `pond/pond_tests.blood`.
+`blood test pond/ client/ --release` checks the rules. After you change the length or the points it fails where the old value is written: put the new one in `pond/pond_tests.blood`.
 
 For the rest, such as the net, the number of frogs or the number of players, look at the tables of [the skill](../skills/red-frog/SKILL.md). An AI agent can use it too.
 
@@ -167,4 +174,4 @@ For the rest, such as the net, the number of frogs or the number of players, loo
 | "That room is full. It holds 8." | Create another room |
 | "Too many tries, or too many rooms. Wait a minute." | Too many wrong codes or rooms from your address, which you may share with others. Wait, or see `--per-address` in [the skill](../skills/red-frog/SKILL.md) |
 | "is the port in use?" | The program is already running in another terminal |
-| A name with `?` over the player | The letters of the pond are only Latin ones. The name is right in the list above |
+| A name with `?` over the player | The letters of the pond are only Latin ones. The name is right in the table |

@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Frog Hunt</title>
-<meta name="description" content="Hunt frogs with your friends in the same pond. The most points after 90 seconds wins.">
+<title>Red Frog Hunt</title>
+<meta name="description" content="Catch red frogs with your friends in the same pond. Every match has a new map, and the most points after 90 seconds wins.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#247c82">
+<meta name="theme-color" content="#3a7d8c">
 <!-- The match server, such as /play or wss://example.com/play. Empty means this same host, on port 9443. -->
 <meta name="red-sync" content="">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -13,51 +13,142 @@
 <script type="module" src="game.js"></script>
 </head>
 <body data-screen="loading">
-<header id="hud">
-  <p id="clock" role="timer" aria-label="Time left"></p>
-  <ol id="scores" aria-label="Scores"></ol>
-</header>
+<div id="stage">
+  <main>
+    <canvas id="pond" width="480" height="270" tabindex="-1" aria-label="The pond, seen from above"></canvas>
 
-<main>
-  <h1 class="unseen">Frog Hunt</h1>
-  <canvas id="pond" width="480" height="270" tabindex="-1" aria-label="The pond, seen from above"></canvas>
+    <section id="menu" class="board" aria-label="Play">
+      <img src="icon.svg" alt="" width="96" height="96">
+      <h1>Red Frog Hunt</h1>
+      <form id="play" novalidate>
+        <label for="name">Your name</label>
+        <input id="name" maxlength="12" autocomplete="nickname" spellcheck="false" enterkeyhint="done" required>
+        <button id="create" type="submit" class="main">Create a room</button>
+        <label for="code">Or join with a code</label>
+        <div class="pair">
+          <input id="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDEF" enterkeyhint="go">
+          <button id="join" type="submit">Join</button>
+        </div>
+        <p id="problem" role="alert"></p>
+      </form>
+    </section>
 
-  <section id="menu" class="pad" aria-label="Play">
-    <canvas id="title" width="104" height="60" aria-hidden="true"></canvas>
-    <form id="play" novalidate>
-      <label for="name">Your name</label>
-      <input id="name" maxlength="12" autocomplete="nickname" spellcheck="false" enterkeyhint="done" required>
-      <button id="create" type="submit" class="main">Create a room</button>
-      <label for="code">Or join with a code</label>
+    <section id="results" class="board" aria-labelledby="winner" tabindex="-1">
+      <h2 id="winner"></h2>
+      <ol id="ranking"></ol>
       <div class="pair">
-        <input id="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDEF" enterkeyhint="go">
-        <button id="join" type="submit">Join</button>
+        <button id="again" class="main">Play again</button>
+        <button id="exit">Leave</button>
       </div>
-      <p id="problem" role="alert"></p>
-    </form>
+    </section>
+
+    <p id="notice" role="status"></p>
+  </main>
+
+  <aside id="sign" class="board" aria-label="Players">
+    <p id="clock" role="timer" aria-label="Time left"></p>
+    <ol id="scores" aria-label="Scores"></ol>
+    <div id="lobby">
+      <p>Room <strong id="room"></strong></p>
+      <button id="share">Copy link</button>
+      <button id="start" class="main">Start</button>
+      <p id="wait" role="status"></p>
+    </div>
+  </aside>
+
+  <footer id="controls" aria-hidden="true">
+    <div id="stick"><i></i></div>
+    <button id="throw" tabindex="-1">Net</button>
+  </footer>
+  <p id="help">Move with the arrows or WASD. Throw your net with the space bar.</p>
+  <a id="more" href="#made">How it was made</a>
+</div>
+
+<article id="made">
+  <header>
+    <h2>How it was made</h2>
+    <p>Red Frog Hunt is written in Blood from end to end: the server that sends this page, the one that runs the matches, the rules, the maps and every pixel of the pond. Only the buttons, the menu and the score sign are plain HTML, CSS and JavaScript.</p>
+  </header>
+
+  <section>
+    <h3>Every room has its own pond</h3>
+    <p>The server sends one number, and your browser builds the same map from it, with the same code. Walk around rocks, logs and bushes. Planks make you faster and reeds slower. If there are whirlpools, one takes you to the other.</p>
+    <ul id="maps"></ul>
+    <button id="roll">Show other ponds</button>
+    <p>A bad map would spoil a match, so a test builds them and looks for traps: a place without a way out, a frog that no net reaches, a player who starts inside of a rock. It went through 320,000 maps without finding one.</p>
   </section>
 
-  <section id="results" class="pad" aria-labelledby="winner" tabindex="-1">
-    <h2 id="winner"></h2>
-    <ol id="ranking"></ol>
-    <button id="again" class="main">Play again</button>
-    <button id="exit">Leave</button>
+  <section>
+    <h3>Nobody can write their own score</h3>
+    <p>Your browser sends which buttons you press, and nothing else. The server moves the hunters, decides which frogs are caught and counts the points. There is no message that says “I have 10 points”, so there is nothing to forge. The table lives only while the match does, and is not stored anywhere.</p>
+    <p>One thing remains open, as in any game: a program that presses the buttons well for somebody. It would still have to play by the rules.</p>
   </section>
 
-  <p id="notice" role="status"></p>
-</main>
+  <section>
+    <h3>Three programs, and each works alone</h3>
+    <dl>
+      <dt>red-https</dt><dd>Sends the page over HTTPS. Its files are in memory from the start, so no request touches the disk.</dd>
+      <dt>red-sync</dt><dd>The rooms: codes, seats, encrypted connections and coming back after a cut. It knows nothing about frogs, and can serve other games.</dd>
+      <dt>red-frog</dt><dd>The frogs: rules, maps and drawing.</dd>
+    </dl>
+  </section>
 
-<section id="lobby" aria-label="Room">
-  <p>Room <strong id="room"></strong></p>
-  <button id="share">Copy link</button>
-  <button id="start" class="main">Start</button>
-  <p id="wait" role="status"></p>
-</section>
+  <section>
+    <h3>What Blood brings</h3>
+    <div class="parts">
+      <div>
+        <h4>One code, on both sides</h4>
+        <p>The rules are compiled for the server and, as WebAssembly, for your browser. Your hunter moves at once, without waiting for the server, and both always agree.</p>
+        <pre><code>b.step(map, buttons)</code></pre>
+      </div>
+      <div>
+        <h4>Packages without permissions</h4>
+        <p>The rules declare that they use nothing from outside. If they, or a library they bring, tried to open a file or a connection, they would not compile.</p>
+        <pre><code>name: "pond"
+caps: []</code></pre>
+      </div>
+      <div>
+        <h4>Tests that look for trouble</h4>
+        <p>A test asks for random moves, maps or bytes. When one fails, Blood makes the case smaller and gives the command that repeats it.</p>
+        <pre><code>test "no map leaves anybody
+  out of reach" (seed: u64)</code></pre>
+      </div>
+      <div>
+        <h4>No pauses, and no wild writes</h4>
+        <p>There is no garbage collector to stop a frame. Going out of a list, or past the largest number, stops the program instead of writing over something else, also in the fast build.</p>
+        <pre><code>m.cells[y * COLS + x]</code></pre>
+      </div>
+    </div>
+  </section>
 
-<footer id="controls" aria-hidden="true">
-  <div id="stick"><i></i></div>
-  <button id="throw" tabindex="-1">Net</button>
-</footer>
-<p id="help">Move with the arrows or WASD. Throw your net with the space bar.</p>
+  <section>
+    <h3>Next to other languages</h3>
+    <div class="wide" tabindex="0" role="region" aria-label="Comparison of languages">
+      <table>
+        <thead><tr><th scope="col">What this game needs</th><th scope="col">Blood</th><th scope="col">JavaScript</th><th scope="col">C</th><th scope="col">Go</th><th scope="col">Rust</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">The same rules on the server and in the page</th><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes, carrying its runtime</td><td>Yes</td></tr>
+          <tr><th scope="row">No garbage collector</th><td>Yes</td><td>No</td><td>Yes</td><td>No</td><td>Yes</td></tr>
+          <tr><th scope="row">Stops when it goes out of a list</th><td>Yes</td><td>Gives “undefined”</td><td>No</td><td>Yes</td><td>Yes</td></tr>
+          <tr><th scope="row">Stops when a number overflows, in the fast build</th><td>Yes</td><td>Loses precision</td><td>No</td><td>No</td><td>Only if you turn it on</td></tr>
+          <tr><th scope="row">The compiler limits what each library can touch</th><td>Yes</td><td>No</td><td>No</td><td>No</td><td>No</td></tr>
+          <tr><th scope="row">Random tests that shrink the failure</th><td>In the language</td><td>With a library</td><td>With a library</td><td>In its tools</td><td>With a library</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>This game could be written in any of them. Rust comes closest. What Blood does is give all of it together, and from the start. We didn’t write the game again in the others, so we don’t claim that it would be slower.</p>
+  </section>
+
+  <section>
+    <h3>What it weighs</h3>
+    <dl class="figures">
+      <dt>203 KB</dt><dd>rules, maps and drawing, before compression</dd>
+      <dt>0.5 ms</dt><dd>to draw a frame with 8 hunters. A screen gives 16.</dd>
+      <dt>3.5 MB</dt><dd>of memory for the match server, with nobody playing</dd>
+    </dl>
+    <p>Measured in a virtual machine with 4 processors. Your device will give other numbers.</p>
+  </section>
+  <a href="#stage">Back to the pond</a>
+</article>
 </body>
 </html>

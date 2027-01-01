@@ -1,4 +1,4 @@
-# Guía de Frog Hunt
+# Guía de Red Frog Hunt
 
 [English](GUIDE.md) · **Español**
 
@@ -17,10 +17,14 @@ Cómo se juega, cómo arrancarlo en tu ordenador, cómo jugar con amigos y cómo
 
 La red cae delante de ti, donde está el círculo de puntos, y tarda un segundo en estar lista otra vez. El círculo vuelve a salir cuando lo está.
 
-- Una rana verde vale 1 punto. Una dorada vale 3, y es más rápida y te ve desde más lejos.
+- Una rana roja vale 1 punto. Una dorada vale 3, y es más rápida y te ve desde más lejos.
 - Las ranas saltan cuando te acercas, y después descansan un momento. Ese es el momento de lanzar.
 - Una red puede atrapar varias ranas.
-- Una partida dura 90 segundos. Después ves quién ha ganado, y **Play again** (jugar otra vez) empieza otra en la misma sala. **Leave** es salir.
+- Las rocas, los troncos, los arbustos y los faroles cortan el paso: rodéalos. Las ranas pueden subirse a ellos, y tu red llega hasta allí.
+- Sobre las tablas corres, y entre los juncos vas despacio.
+- Si hay dos remolinos, uno te lleva al otro. Para usarlo otra vez, sal antes de él.
+- La tabla del lado tiene los puntos de esta partida, en orden. Desaparece cuando la partida termina.
+- Una partida dura 90 segundos. Después ves quién ha ganado, y **Play again** (jugar otra vez) empieza otra en la misma sala, en otro estanque. **Leave** es salir.
 
 Si se corta tu conexión, tienes 10 segundos para volver, y la página lo intenta sola. No la recargues: te daría un asiento nuevo con 0 puntos. Si pasas 5 minutos sin pulsar nada, pierdes tu asiento.
 
@@ -89,14 +93,16 @@ Si no se abre, mira el cortafuegos de tu ordenador: debe dejar entrar por los pu
 
 ### En internet
 
-> `tests/deploy.mjs` prueba los archivos de [`deploy/`](../deploy) en un solo ordenador: una partida en dos navegadores a través de nginx, y los límites. Los servicios solo se han comprobado con `systemd-analyze`, y nadie ha puesto todavía el juego en internet.
+**Para un servidor pequeño, o que compartes con otros proyectos, usa [un túnel de Cloudflare](SERVER.es.md).** Es menos trabajo y no toca tu servidor web. Lo que sigue es para un servidor propio, con nginx.
+
+> `tests/deploy.mjs` prueba los archivos de [`deploy/`](../deploy) en un solo ordenador: una partida en dos navegadores a través de nginx, y los límites. Los servicios se probaron en una máquina virtual.
 
 Delante va nginx, con el certificado real. La página y el servidor de partidas se quedan detrás, cerrados al exterior. Necesitas un servidor Linux con systemd, nginx y nftables, un dominio, los puertos 80 y 443 abiertos, y un certificado de Let's Encrypt para el dominio.
 
 Escribe tu dominio en lugar de `frogs.example`:
 
 ```bash
-./build.sh /play
+deploy/pack.sh
 ../red-https/scripts/dev-cert.sh out/cert
 DOMAIN=frogs.example
 mkdir -p out/deploy
@@ -105,10 +111,10 @@ for f in nginx.conf red-frog.service red-frog-page.service; do sed "s/frogs\.exa
 
 ```bash
 sudo mkdir -p /opt/red-frog /etc/red-frog
-sudo cp -r out/red-frog ../red-https/out/red-https out/web /opt/red-frog/
+(cd out/red-frog-server && sudo cp -r red-frog red-https web lib lib64 /opt/red-frog/)
 sudo install -m 644 out/cert/cert.pem out/cert/ca.pem /etc/red-frog/
 sudo install -m 600 out/cert/key.pem /etc/red-frog/
-sudo cp out/deploy/*.service /etc/systemd/system/
+sudo cp out/deploy/*.service deploy/frogs.slice /etc/systemd/system/
 sudo cp out/deploy/nginx.conf /etc/nginx/conf.d/red-frog.conf
 ```
 
@@ -124,13 +130,14 @@ Qué hace cada archivo:
 | Archivo | Para qué |
 |---|---|
 | `nginx.conf` | El certificado, y quién es cada visitante. Pone la página en `/` y las partidas en `/play` |
-| `red-frog.service`, `red-frog-page.service` | Arrancan los dos programas con la máquina, y otra vez si terminan. No pueden escribir en ningún sitio |
+| `red-frog.service`, `red-frog-page.service` | Arrancan los dos programas con la máquina, y otra vez si terminan. Solo ven `/opt/red-frog`, y no pueden escribir ni conectarse a nada |
+| `frogs.slice` | Lo que pueden ocupar los dos: el 60 % de un procesador y 320 MB. En un servidor propio, súbelo |
 | `limits.nft` | Como mucho 64 conexiones de cada dirección, también las calladas, que nginx no cuenta |
 
 Antes de hacerlo, ten en cuenta:
 
 - **Carga `limits.nft` después de cada reinicio de la máquina**, o inclúyelo en `/etc/nftables.conf`.
-- Cada dirección puede tener 32 jugadores y 8 salas. Un colegio o una oficina comparten una sola dirección: para más, añade `--per-address 128` a `red-frog.service`, y sube el 64 de `nginx.conf` y el de `limits.nft`.
+- Hay 20 salas: cambia `--rooms` en `red-frog.service`. Cada dirección puede tener 32 jugadores y 8 salas. Un colegio o una oficina comparten una sola dirección: para más, añade `--per-address 128` a `red-frog.service`, y sube el 64 de `nginx.conf` y el de `limits.nft`.
 - Cada jugador ocupa dos conexiones de nginx. Su `worker_connections 768` habitual basta para unos 380 jugadores en cada uno de sus procesos.
 - El certificado entre nginx y la página dura 90 días. Antes de eso, ejecuta `dev-cert.sh`, copia otra vez sus tres archivos, reinicia `red-frog-page` y recarga nginx.
 - Reiniciar `red-frog` termina las partidas.
@@ -139,21 +146,21 @@ Antes de hacerlo, ten en cuenta:
 
 ## Cambia el juego
 
-Después de cada cambio, ejecuta `./build.sh`, y arranca otra vez `out/red-frog` y la página. Todos deben recargar la página.
+Después de cada cambio, ejecuta `./build.sh`, y arranca otra vez `out/red-frog` y la página. Todos deben recargar la página: cada archivo se pide con su hash, así que nadie recibe uno antiguo.
 
 | Para tener | En | Cambia | Por |
 |---|---|---|---|
 | Partidas de 60 segundos | `pond/pond.blood` | `MATCH: u64 = 90 * 30` | `MATCH: u64 = 60 * 30` |
-| Ranas verdes de 2 puntos y doradas de 5 | `pond/pond.blood` | `if f.gold { 3 } else { 1 }` | `if f.gold { 5 } else { 2 }` |
+| Ranas rojas de 2 puntos y doradas de 5 | `pond/pond.blood` | `if f.gold { 3 } else { 1 }` | `if f.gold { 5 } else { 2 }` |
 | Más o menos el doble de ranas doradas | `pond/pond.blood` | `p.roll(6) == 0` | `p.roll(3) == 0` |
 | Cazadores más rápidos | `pond/pond.blood` | `SPEED: i64 = 40` | `SPEED: i64 = 60` |
-| Ranas rojas en lugar de verdes | `client/draw.blood` | `c(122, 200, 62), c(196, 240, 130), c(28, 78, 36)` | `c(230, 90, 60), c(255, 170, 140), c(90, 20, 20)` |
+| Ranas verdes en el primer aspecto | `client/theme.blood` | `frog: hex(0xd94e4e)` | `frog: hex(0x7ac83e)` |
+| Mapas con menos cosas en medio | `pond/map.blood` | `let wanted = 6 + dice.roll(4)` | `let wanted = 2 + dice.roll(3)` |
 | Otro texto en un botón | `web/index.html` | `Create a room` | Lo que quieras |
-| Una página más oscura alrededor del estanque | `web/style.css` | `--deep: #1a5c68` | `--deep: #0d3038` |
 
-El color de cada jugador está en dos sitios, y los dos deben ser iguales: `RIBBONS` en `client/draw.blood`, y `RIBBONS` en `web/game.js`.
+Los colores de los cuatro aspectos, también los de los jugadores y los de la página, están en `client/theme.blood`.
 
-`blood test pond/ client/` comprueba las reglas. Si cambias la duración o los puntos, falla donde está escrito el valor antiguo: pon el nuevo en `pond/pond_tests.blood`.
+`blood test pond/ client/ --release` comprueba las reglas. Si cambias la duración o los puntos, falla donde está escrito el valor antiguo: pon el nuevo en `pond/pond_tests.blood`.
 
 Para lo demás, como la red, el número de ranas o el de jugadores, mira las tablas de [la skill](../skills/red-frog/SKILL.es.md). También puede usarla un agente de IA.
 
@@ -167,4 +174,4 @@ Para lo demás, como la red, el número de ranas o el de jugadores, mira las tab
 | "That room is full. It holds 8." (la sala está llena) | Crea otra sala |
 | "Too many tries, or too many rooms. Wait a minute." (demasiados intentos o salas) | Demasiados códigos equivocados o salas desde tu dirección, que quizá compartes con otros. Espera, o mira `--per-address` en [la skill](../skills/red-frog/SKILL.es.md) |
 | "is the port in use?" (¿está ocupado el puerto?) | El programa ya está en marcha en otra terminal |
-| Un nombre con `?` sobre el jugador | Las letras del estanque son solo latinas. El nombre sale bien en la lista de arriba |
+| Un nombre con `?` sobre el jugador | Las letras del estanque son solo latinas. El nombre sale bien en la tabla |

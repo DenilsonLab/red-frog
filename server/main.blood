@@ -10,6 +10,7 @@ struct Options {
     @cli.Command(value_name: "URL", help: "origin of another host whose pages can play, such as https://example.com") origin: Vec<str>,
     @cli.Command(value_name: "ADDRESS", help: "address of a proxy in front, such as 127.0.0.1, that says who each visitor is in X-Forwarded-For") proxy: Option<str>,
     @cli.Command(default: "32", value_name: "N", help: "connections that one address can have at once; 0 is no limit") per_address: u64,
+    @cli.Command(default: "256", value_name: "N", help: "rooms at once, of up to 8 players") rooms: u64,
     @cli.Command(help: "listen on every network interface, and not only for this computer") public: bool,
 }
 
@@ -30,7 +31,7 @@ impl red_sync.Game for Match {
 priv struct Stop { why: str }
 
 fn run(o: Options) needs { std.os.Libc, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Random, std.sys.Signals, std.sys.Stdio, tls.Tls } fails { Stop } {
-    let config = red_sync.Config { port: o.port, public: o.public, origins: o.origin.clone(), proxy: (o.proxy ?? "").clone(), limits: red_sync.Limits { per_address: o.per_address } }
+    let config = red_sync.Config { port: o.port, public: o.public, origins: o.origin.clone(), proxy: (o.proxy ?? "").clone(), limits: red_sync.Limits { rooms: o.rooms, per_address: o.per_address } }
     match (o.cert, o.key) {
         (.Some(cert), .Some(key)) => {
             config.cert = std.sys.Fs.read(cert) catch { _ => fail Stop { why: "can't read $cert" } }

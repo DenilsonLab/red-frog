@@ -1,0 +1,14 @@
+# No dash in its name: systemd would put it inside another one, and its weight would count only there.
+# What the whole game can take from the computer. Change it with: systemctl edit frogs.slice
+[Unit]
+Description=Red Frog Hunt, with a limit for all its programs together
+
+[Slice]
+# Of one processor: 200% would be two.
+CPUQuota=60%
+# When the computer is busy, the others go first: the usual weight is 100.
+CPUWeight=20
+IOWeight=20
+MemoryMax=320M
+MemorySwapMax=0
+TasksMax=128

@@ -1,0 +1,340 @@
+/// The map of a pond, made from a number. The server sends only the number: every page makes the
+/// same map with this same code.
+///
+/// It can't go wrong: each thing is placed in a limited number of tries or not at all, and things
+/// that block the way are two cells from each other and from the edge, so there is always a path.
+namespace pond
+
+/// The looks of a pond. Each match has the next one.
+pub const LOOKS: u64 = 4
+pub const CLASSIC: u64 = 0
+pub const FOREST: u64 = 1
+pub const PASTEL: u64 = 2
+pub const LANTERN: u64 = 3
+
+/// Cells of 16 pixels.
+pub const CELL: i64 = 16
+pub const COLS: i64 = 30
+pub const ROWS: i64 = 17
+
+/// What a cell is.
+pub const OPEN: u8 = 0
+/// Planks, to run on.
+pub const WOOD: u8 = 1
+/// Reeds, that slow you down.
+pub const REEDS: u8 = 2
+/// From here on, nobody walks through. Frogs jump on the low ones.
+pub const ROCK: u8 = 3
+pub const LOG: u8 = 4
+pub const BUSH: u8 = 5
+pub const POST: u8 = 6
+
+pub const THINGS: u64 = 14
+pub const LILIES: u64 = 16
+
+/// A lily pad, in pixels. `face` is where its notch looks. Without `r` there is none.
+@repr(C) @derive(Copy, Eq, Show)
+pub struct Lily { pub x: i64 = 0, pub y: i64 = 0, pub r: i64 = 0, pub face: u64 = 0, pub flower: bool = false }
+
+/// A place, in pixels.
+@repr(C) @derive(Copy, Eq, Show)
+pub struct Spot { pub x: i64 = 0, pub y: i64 = 0 }
+
+/// Something in the way, or planks, in cells. Without `w` there is none.
+@repr(C) @derive(Copy, Eq, Show)
+pub struct Thing { pub kind: u8 = 0, pub x: i64 = 0, pub y: i64 = 0, pub w: i64 = 0, pub h: i64 = 0 }
+
+@repr(C) @derive(Copy)
+pub struct Map {
+    pub seed: u64,
+    pub look: u64,
+    pub cells: [u8; 510],
+    /// How deep the water is in each corner of the cells: on land, 0 or less.
+    pub depths: [i16; 558],
+    pub things: [Thing; 14],
+    pub decks: [Thing; 3],
+    pub lilies: [Lily; 16],
+    /// Two whirlpools, in pixels: one takes you to the other. Without them, zeros.
+    pub whirls: [Spot; 2],
+}
+
+/// A number that looks random, always the same for the same place.
+@overflow(wrap)
+pub fn speck(x: i64, y: i64) -> u32 {
+    let n = (x * 374761393 + y * 668265263).to_u64()
+    let m = (n ^ (n >> 13)) * 1274126177
+    ((m ^ (m >> 16)) & 0xffff).to_u32()
+}
+
+/// A wave from -256 to 256, and back every 1024.
+pub fn wave(t: i64) -> i64 {
+    let k = ((t % 1024) + 1024) % 1024
+    let (half, sign) = if k < 512 { (k, 1i64) } else { (k - 512, -1i64) }
+    sign * half * (512 - half) / 256
+}
+
+priv fn bump(x: i64, y: i64) -> i64 { (speck(x, y) & 255).to_i64() }
+
+/// Soft bumps from 0 to 255, each of them `cell` wide.
+pub fn bumps(x: i64, y: i64, cell: i64) -> i64 {
+    let (cx, cy, fx, fy) = (x / cell, y / cell, x % cell, y % cell)
+    let up = bump(cx, cy) * (cell - fx) + bump(cx + 1, cy) * fx
+    let down = bump(cx, cy + 1) * (cell - fx) + bump(cx + 1, cy + 1) * fx
+    (up * (cell - fy) + down * fy) / (cell * cell)
+}
+
+pub fn length(x: i64, y: i64) -> i64 { (x * x + y * y).to_u64().isqrt().to_i64() }
+
+/// Random numbers that only depend on the seed.
+priv struct Dice { d: u64 }
+
+priv fn Dice.new(seed: u64) -> Dice {
+    // Seeds that look alike give numbers that don't.
+    let d = (seed & 0xffff_ffff) * 2_654_435_769 & 0xffff_ffff
+    d = (d ^ (d >> 15)) * 2_246_822_519 & 0xffff_ffff
+    d = (d ^ (d >> 13)) * 3_266_489_917 & 0xffff_ffff
+    Dice { d: if d == 0 { 1 } else { d } }
+}
+
+/// From 0 to `n - 1`. Xorshift of 32 bits.
+priv fn Dice.roll(mut s: Dice, n: i64) -> i64 {
+    let d = s.d
+    d = (d ^ (d << 13)) & 0xffff_ffff
+    d = d ^ (d >> 17)
+    d = (d ^ (d << 5)) & 0xffff_ffff
+    s.d = d
+    ((d >> 3) % n.to_u64()).to_i64()
+}
+
+/// Where each seat starts a match, in pixels: around the middle, apart from each other.
+pub fn start_spot(slot: u64) -> (i64, i64) {
+    let (x, y) = toward(slot * 3, 70)
+    (WIDTH / UNIT / 2 + x * 2, HEIGHT / UNIT / 2 + 9 + y)
+}
+
+priv fn index(x: i64, y: i64) -> u64 { (y * COLS + x).to_u64() }
+
+/// What the cell of this pixel is. Out of the map, open.
+pub fn Map.at(m: Map, x: i64, y: i64) -> u8 {
+    if x < 0 || y < 0 || x >= COLS * CELL || y >= ROWS * CELL { return OPEN }
+    m.cells[index(x / CELL, y / CELL)]
+}
+
+/// How deep the water is in this pixel.
+pub fn Map.depth(m: Map, x: i64, y: i64) -> i64 {
+    let px = std.num.clamp(x, 0, COLS * CELL - 1)
+    let py = std.num.clamp(y, 0, ROWS * CELL - 1)
+    let (cx, cy, fx, fy) = (px / CELL, py / CELL, px % CELL, py % CELL)
+    let i = (cy * (COLS + 1) + cx).to_u64()
+    let up = m.depths[i].to_i64() * (CELL - fx) + m.depths[i + 1].to_i64() * fx
+    let down = m.depths[i + 31].to_i64() * (CELL - fx) + m.depths[i + 32].to_i64() * fx
+    (up * (CELL - fy) + down * fy) / (CELL * CELL)
+}
+
+/// Whether somebody fits with the feet here, in units.
+pub fn Map.fits(m: Map, x: i64, y: i64) -> bool {
+    let (px, py) = (x / UNIT, y / UNIT)
+    m.at(px - 5, py - 4) < ROCK && m.at(px + 5, py - 4) < ROCK && m.at(px - 5, py + 2) < ROCK && m.at(px + 5, py + 2) < ROCK
+}
+
+/// What is walked here in one step, in units.
+pub fn Map.pace(m: Map, x: i64, y: i64) -> i64 {
+    match m.at(x / UNIT, y / UNIT) { 1 => RUN, 2 => WADE, _ => SPEED }
+}
+
+/// Water, and nothing else.
+pub fn Map.plain(look: u64) -> Map {
+    Map { seed: 0, look: look % LOOKS, cells: [OPEN; 510], depths: [90; 558], things: [Thing {}; 14], decks: [Thing {}; 3], lilies: [Lily {}; 16], whirls: [Spot {}; 2] }
+}
+
+pub fn Map.new(seed: u64, look: u64) -> Map {
+    let dice = Dice.new(seed)
+    let m = Map.plain(look)
+    for k in 0..4 {
+        m = Map.plain(look)
+        m.seed = seed & 0xffff_ffff
+        // The last one has water everywhere, and room for everything.
+        let shape = if k == 3 { 5 } else { dice.roll(6) }
+        m.dig(mut dice, shape)
+        m.build(mut dice, shape)
+        m.scatter(mut dice)
+        m.swirl(mut dice)
+        m.plant(mut dice)
+        if m.lilies[8].r > 0 { break }
+    }
+    m
+}
+
+/// The water.
+priv fn Map.dig(mut m: Map, mut dice: Dice, shape: i64) {
+    let (cx, cy) = (225 + dice.roll(31), 138 + dice.roll(13))
+    let (a, b, c) = (dice.roll(256), dice.roll(256), dice.roll(256))
+    let isles: [(i64, i64, i64); 4] = [(0, 0, 0); 4]
+    for k in 0..4u64 { isles[k] = (60 + k.to_i64() * 110 + dice.roll(50), 70 + dice.roll(140), 20 + dice.roll(16)) }
+    for j in 0..=ROWS {
+        for i in 0..=COLS {
+            let (x, y) = (i * CELL, j * CELL)
+            let (dx, dy) = (x - cx, y - cy)
+            let d = match shape {
+                // A lake with round corners.
+                0 => {
+                    let (qx, qy) = (dx.abs() - 168 - a / 10, dy.abs() - 64 - b / 16)
+                    34 - length(std.num.max(qx, 0), std.num.max(qy, 0)) - std.num.min(std.num.max(qx, qy), 0)
+                },
+                // A river.
+                1 => 62 + b / 32 + wave(x * 4 + c * 4) / 32 - (dy - wave(x * (16 + a / 16) / 10 + b * 4) * (22 + c / 16) / 256).abs(),
+                // A lake with an island.
+                2 => std.num.min(112 - length(dx * 112 / (204 + a / 16), dy), length(dx * 24 / (34 + b / 16), dy) - 24),
+                // Islands.
+                3 => {
+                    let d: i64 = std.num.min(std.num.min(238 - dx.abs(), 124 - dy.abs()), 90)
+                    for (ix, iy, r) in isles { d = std.num.min(d, length(x - ix, (y - iy) * 5 / 4) - r) }
+                    d
+                },
+                // A marsh: water and land as they come.
+                4 => std.num.min((bumps(x + a * 9, y + b * 9, 74) - 78) / 3, 60),
+                // Water everywhere, but in the corners.
+                _ => std.num.min(std.num.min(232 - dx.abs(), 112 - dy.abs()), 246 + a / 8 - dx.abs() * 3 / 4 - dy.abs()),
+            }
+            m.depths[(j * (COLS + 1) + i).to_u64()] = std.num.clamp(d, -120, 120).to_i16()
+        }
+    }
+}
+
+/// Fills cells with something, and gives it a place in the list.
+pub fn Map.put(mut m: Map, t: Thing) {
+    for y in std.num.max(t.y, 0)..std.num.min(t.y + t.h, ROWS) {
+        for x in std.num.max(t.x, 0)..std.num.min(t.x + t.w, COLS) { m.cells[index(x, y)] = t.kind }
+    }
+    if t.kind == WOOD {
+        for i in 0..3u64 { if m.decks[i].w == 0 { m.decks[i] = t; return } }
+    } else {
+        for i in 0..THINGS { if m.things[i].w == 0 { m.things[i] = t; return } }
+    }
+}
+
+/// The planks: a pier in a lake, a bridge over a river, and so on.
+priv fn Map.build(mut m: Map, mut dice: Dice, shape: i64) {
+    let row = 7 + dice.roll(4)
+    let col = 12 + dice.roll(5)
+    let long = 6 + dice.roll(4)
+    match shape {
+        0 => {
+            m.put(Thing { kind: WOOD, x: 0, y: row, w: long, h: 2 })
+            if dice.roll(2) == 0 { m.put(Thing { kind: WOOD, x: COLS - long, y: 16 - row, w: long, h: 2 }) }
+        },
+        1 => {
+            m.put(Thing { kind: WOOD, x: 5 + dice.roll(6), y: 3, w: 2, h: 12 })
+            m.put(Thing { kind: WOOD, x: 18 + dice.roll(6), y: 3, w: 2, h: 12 })
+        },
+        2 => m.put(Thing { kind: WOOD, x: 14, y: 10, w: 2, h: 7 }),
+        3 => m.put(Thing { kind: WOOD, x: 4 + dice.roll(8), y: row, w: 10 + dice.roll(5), h: 2 }),
+        4 => {
+            m.put(Thing { kind: WOOD, x: 0, y: row, w: col + 2, h: 2 })
+            m.put(Thing { kind: WOOD, x: col, y: row + 2, w: 2, h: ROWS - row - 2 })
+        },
+        _ => {
+            m.put(Thing { kind: WOOD, x: 0, y: row, w: COLS, h: 2 })
+            m.put(Thing { kind: WOOD, x: col, y: 2, w: 2, h: row - 2 })
+            m.put(Thing { kind: WOOD, x: col, y: row + 2, w: 2, h: ROWS - row - 3 })
+            if m.look == LANTERN {
+                // Light where the ways cross. Between the posts there are two cells.
+                for (x, y) in [(col - 1, row - 1), (col + 2, row - 1), (col - 1, row + 2), (col + 2, row + 2)] { m.put(Thing { kind: POST, x, y, w: 1, h: 1 }) }
+            }
+        },
+    }
+}
+
+/// Whether these cells and the `gap` around them are free of what blocks the way, and the cells
+/// next to them of everything.
+priv fn Map.clear(m: Map, x: i64, y: i64, w: i64, h: i64, gap: i64) -> bool {
+    for j in y - gap..y + h + gap {
+        for i in x - gap..x + w + gap {
+            if i < 0 || j < 0 || i >= COLS || j >= ROWS { continue }
+            let kind = m.cells[index(i, j)]
+            let close = i >= x - 1 && i <= x + w && j >= y - 1 && j <= y + h
+            if kind >= ROCK || (close && kind != OPEN) { return false }
+        }
+    }
+    // Nobody starts inside of something.
+    for slot in 0..SEATS {
+        let (sx, sy) = start_spot(slot)
+        if sx / CELL >= x - 1 && sx / CELL <= x + w && sy / CELL >= y - 1 && sy / CELL <= y + h { return false }
+    }
+    true
+}
+
+/// What blocks the way.
+priv fn Map.scatter(mut m: Map, mut dice: Dice) {
+    let wanted = 6 + dice.roll(4)
+    let placed: i64 = 0
+    for _ in 0..70 {
+        if placed == wanted { break }
+        let (x, y, turn) = (3 + dice.roll(24), 4 + dice.roll(10), dice.roll(6))
+        let wet = m.depth(x * CELL + 8, y * CELL + 8) > 0
+        let t = match turn {
+            0 => Thing { kind: if m.look == LANTERN { POST } else if wet { ROCK } else { BUSH }, x, y, w: 1, h: 1 },
+            1 => Thing { kind: if wet { ROCK } else { BUSH }, x, y, w: 2, h: 1 },
+            2 => Thing { kind: LOG, x, y, w: 3, h: 1 },
+            3 => Thing { kind: LOG, x, y, w: 1, h: 3 },
+            4 => Thing { kind: if wet { LOG } else { BUSH }, x, y, w: if wet { 4 } else { 2 }, h: 1 },
+            _ => Thing { kind: ROCK, x, y, w: 2, h: 2 },
+        }
+        if t.x + t.w > 27 || t.y + t.h > 14 || !m.clear(t.x, t.y, t.w, t.h, 2) { continue }
+        m.put(t)
+        placed += 1
+    }
+}
+
+/// In two maps of every three, two whirlpools far from each other.
+priv fn Map.swirl(mut m: Map, mut dice: Dice) {
+    if dice.roll(3) == 0 { return }
+    let found: u64 = 0
+    let all: [Spot; 2] = [Spot {}; 2]
+    for _ in 0..60 {
+        let (x, y) = (3 + dice.roll(24), 4 + dice.roll(10))
+        let (px, py) = (x * CELL + 8, y * CELL + 8)
+        if m.depth(px, py) < 20 || !m.clear(x, y, 1, 1, 1) { continue }
+        if found == 1 && length(px - all[0].x, py - all[0].y) < 170 { continue }
+        all[found] = Spot { x: px, y: py }
+        found += 1
+        if found == 2 { m.whirls = all; return }
+    }
+}
+
+/// Lilies and reeds.
+priv fn Map.plant(mut m: Map, mut dice: Dice) {
+    let n: u64 = 0
+    for k in 0..240 {
+        if n == LILIES { break }
+        // The big ones go first, where there is still room.
+        let r = if k < 50 { 14 + dice.roll(4) } else { 8 + dice.roll(5) }
+        let l = Lily { x: 32 + dice.roll(416), y: 46 + dice.roll(196), r, face: dice.roll(8).to_u64(), flower: dice.roll(4) == 0 && r > 9 }
+        if m.depth(l.x, l.y) < r - 2 { continue }
+        let free = true
+        for j in (l.y - r - 2) / CELL..=(l.y + r + 2) / CELL { for i in (l.x - r - 2) / CELL..=(l.x + r + 2) / CELL { if m.cells[index(i, j)] != OPEN { free = false } } }
+        for o in m.lilies { if o.r > 0 && length(o.x - l.x, o.y - l.y) < o.r + r + 1 { free = false } }
+        for w in m.whirls { if w.x > 0 && length(w.x - l.x, w.y - l.y) < r + 15 { free = false } }
+        if !free { continue }
+        m.lilies[n] = l
+        n += 1
+    }
+    let patches: i64 = 0
+    for _ in 0..80 {
+        if patches == 4 { break }
+        let (x, y) = (2 + dice.roll(25), 3 + dice.roll(11))
+        let depth = m.depth(x * CELL + CELL, y * CELL + CELL)
+        if depth < 2 || depth > 26 { continue }
+        let put: i64 = 0
+        for j in y..y + 2 {
+            for i in x..x + 2 + dice.roll(2) {
+                let (px, py) = (i * CELL + 8, j * CELL + 8)
+                let free = m.cells[index(i, j)] == OPEN && m.depth(px, py) > 0
+                for l in m.lilies { if l.r > 0 && length(l.x - px, l.y - py) < l.r + 9 { free = false } }
+                for w in m.whirls { if w.x > 0 && length(w.x - px, w.y - py) < 24 { free = false } }
+                if free { m.cells[index(i, j)] = REEDS; put += 1 }
+            }
+        }
+        if put > 1 { patches += 1 }
+    }
+}

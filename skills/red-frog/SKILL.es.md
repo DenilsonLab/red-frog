@@ -1,6 +1,6 @@
 ---
 name: red-frog
-description: Úsala para compilar, ejecutar, probar, cambiar o publicar Frog Hunt (el repositorio red-frog), o para hacer a partir de él otro juego multijugador pequeño de navegador en Blood con red-sync y redraw. Explica las opciones del servidor, los certificados, dónde están las reglas, la predicción y el dibujo, y errores como "Can't reach the match server", una página que no pasa de la carga o un cazador que se desliza solo.
+description: Úsala para compilar, ejecutar, probar, cambiar o publicar Red Frog Hunt (el repositorio red-frog), o para hacer a partir de él otro juego multijugador pequeño de navegador en Blood con red-sync y redraw. Explica las opciones del servidor, los certificados, dónde están las reglas, la predicción y el dibujo, y errores como "Can't reach the match server", una página que no pasa de la carga o un cazador que se desliza solo.
 ---
 
 # red-frog
@@ -54,10 +54,11 @@ Para otros ordenadores, sigue [la guía](../../docs/GUIDE.es.md#juega-con-amigos
 | `--cert FILE`, `--key FILE` | Cadena de certificados y clave privada, en PEM. Los dos o ninguno. Ninguno significa `ws://` |
 | `--origin URL` | Otro origen cuyas páginas pueden jugar, como `https://example.com`. Exacto, con su puerto. Se puede repetir |
 | `--per-address N` | Conexiones que puede tener una dirección a la vez: 32. También N / 4 salas abiertas, y N salas y N códigos equivocados por minuto. 0 es sin límite |
+| `--rooms N` | Salas a la vez: 256. Los servicios de `deploy/` usan 20 |
 | `--proxy ADDRESS` | El proxy que está delante, como `127.0.0.1`. Tiene que mandar `X-Forwarded-For`, y solo él puede conectarse. Sin esto, todos los que vienen por él comparten un límite |
 | `--public` | Escucha a otros ordenadores. Necesita `--cert` y `--key` |
 
-En internet, usa los archivos de `deploy/`: [la guía](../../docs/GUIDE.es.md#en-internet) tiene los pasos.
+En internet, `deploy/pack.sh` hace un paquete para un servidor detrás de un túnel de Cloudflare, e `install.sh` lo pone allí: mira [los pasos](../../docs/SERVER.es.md). Con nginx, mira [la guía](../../docs/GUIDE.es.md#en-internet).
 
 Los certificados se leen una vez, al arrancar. Las salas viven en memoria: un reinicio las termina.
 
@@ -68,7 +69,10 @@ Los certificados se leen una vez, al arrancar. Las salas viven en memoria: un re
 | Reglas, constantes, ranas, puntos | `pond/pond.blood` |
 | El estado en bytes, y su lector | `pond/wire.blood`: `Pond.write`, `View.read` |
 | Predicción y corrección de tu cazador | `client/client.blood`: `move_`, `state`, `shown` |
-| Cada píxel del estanque | `client/draw.blood`: `paint` una vez, `draw` en cada fotograma |
+| Los mapas: agua, obstáculos, tablas, nenúfares | `pond/map.blood`: `Map.new` hace uno a partir de un número y un aspecto |
+| El estanque sin nadie | `client/scene.blood`: `paint`, una vez por mapa |
+| Cazadores, ranas y todo lo que se mueve | `client/draw.blood`: `draw`, en cada fotograma. Sus dibujos son letras en `client/sprites.blood` |
+| Todos los colores, también los de la página | `client/theme.blood` |
 | Funciones que llama la página | `client/web.blood`, todas `hunt_*` |
 | Opciones, y la unión con red-sync | `server/main.blood` |
 | Pantallas, teclas, dedos, textos | `web/game.js`, `web/index.html`, `web/style.css` |
@@ -85,33 +89,34 @@ En `pond/pond.blood` si no se dice otro archivo. "Pruebas" son las de `pond/pond
 | Duración | `MATCH`, segundos × 30. Hasta 65.535 pasos (36 minutos): el reloj viaja en 16 bits | Pruebas: 2700, 2699 y 2650. La descripción de `index.html`, y el tiempo de `tests/e2e.mjs` |
 | Puntos | `Pond.catches`: `if f.gold { 3 } else { 1 }` | Pruebas: 1 y 4. `draw.blood` pinta `+3` o más en dorado |
 | Cuántas son doradas | `Pond.hatch`: `p.roll(6) == 0` es 1 de cada 6 | |
-| Velocidad de los cazadores | `SPEED`, por paso. 40 son 75 píxeles por segundo | |
+| Velocidad de los cazadores | `SPEED`, por paso. 40 son 75 píxeles por segundo. `RUN` sobre las tablas y `WADE` entre los juncos | |
+| Obstáculos | `Map.scatter` en `map.blood`: `wanted`, y la lista de `turn` | Conserva el hueco de 2 en `m.clear`: con él siempre hay un camino. Ejecuta la prueba de los mapas con `--seeds 0:2000` |
+| Otra forma del agua | `Map.dig`: otro número para `shape`, y sus tablas en `Map.build` | `dice.roll(6)` en `Map.new`. La misma prueba |
 | Recarga de la red | `RELOAD`, hasta 255 | `game.js`: `(cool * 100) / 30`. Pruebas: 3 lanzamientos |
-| Tamaño de la red | `NET` | `draw.blood`, en `hunter`: `6 + … * 14 / 4`, donde 6 + 14 es el radio en píxeles |
+| Tamaño de la red | `NET` | |
 | Cómo huyen las ranas | `fear` en `Pond.hop`, `far` en `Pond.leap` | |
 | Número de ranas | `wanted` en `Pond.tick`: `6 + 2 * jugadores` | Si pasa de 22: `FROGS`, cada `[Frog; 22]` y `[Frog {}; 22]`, y `[Seen; 22]` y `[Seen {}; 22]` en `wire.blood`. Hasta 128. Pruebas: 10 y 22 |
 | Jugar a solas, para probar | `p.players() < 2` en `Pond.start` | `game.js`: los dos `all.length < 2`. Pruebas: la primera |
 | Tiempo sin jugar | `AWAY`, segundos × 30: 5 minutos | `game.js`: "5 minutes". Pruebas: 8999 y 4001 |
 | Menos jugadores | `server/main.blood`: añade `seats: 4` a `red_sync.Limits` | `game.js`: "It holds 8" |
-| Más jugadores | Lo anterior, y `SEATS`, y cada `[Hunter; 8]` y `[Hunter {}; 8]` en `pond.blood` y `wire.blood` | `game.js`: `SEATS`, `RIBBONS`. `draw.blood`: `RIBBONS` y `slot % 8`. Más ranas, o dejan de crecer. `join` pone los asientos 8 en adelante encima de los primeros: probado con 12 |
-| Color de un jugador | `RIBBONS` en `draw.blood` **y** en `game.js` | |
-| Color de ranas, agua, nenúfares | `frog`, `paint` y `lily` en `draw.blood` | La página de alrededor: las variables de `style.css` |
+| Más jugadores | Lo anterior, y `SEATS`, y cada `[Hunter; 8]` y `[Hunter {}; 8]` en `pond.blood` y `wire.blood` | `game.js`: `SEATS`. `theme.blood`: `seats`. `draw.blood`: los números 30 y 44, donde terminan los cazadores y los faroles. Más ranas, o dejan de crecer. `join` pone los asientos 8 en adelante encima de los primeros: probado con 12 |
+| Color de un jugador, de ranas, agua, madera | `client/theme.blood`, para cada uno de los cuatro aspectos | |
 | Textos | `index.html`, y `PROBLEMS` y `say(...)` en `game.js` | `tests/e2e.mjs` busca algunos |
-| Título grande | `write("FROG", …)` y `write("HUNT", …)` en `game.js` | En su lienzo caben cuatro letras. También `<title>` y `<h1>` |
+| Título | `<title>` y `<h1>` en `index.html`, y `share` en `game.js` | La rana de encima es `icon.svg` |
 
 ## Qué debe seguir igual
 
-- **Las reglas:** servidor y `hunt.wasm` de la misma compilación. `Pond.write` y `View.read` cambian juntos, byte a byte.
+- **Las reglas y los mapas:** servidor y `hunt.wasm` de la misma compilación. El servidor manda el número del mapa, no el mapa. `Pond.write` y `View.read` cambian juntos, byte a byte.
 - **`web/game.js` repite valores de `pond/`:** las fases, los bits de un movimiento, `SEATS`, los 30 pasos por segundo y `RELOAD`. También da por hechos 15 estados por segundo de red-sync (`STATE`) y hasta 4096 bytes en cada uno.
-- **El tamaño del estanque, 480 × 270:** `pond.blood`, `client.blood`, `SIZE` en `draw.blood`, `game.js` y el lienzo de `index.html`.
+- **El tamaño del estanque, 480 × 270:** `pond.blood`, `map.blood` (30 × 17 celdas de 16), `client.blood`, `SIZE` en `draw.blood`, `game.js` y el lienzo de `index.html`.
 - **Las longitudes de las listas** son números y no constantes: `FROGS` y `SEATS` no las cambian.
 - Una función que llama la página necesita `@export("hunt_…")`. Los registros que pasan a WebAssembly necesitan `@repr(C) @derive(Copy)`.
 
 ## Probar
 
 ```bash
-blood test pond/ client/                               # 20 pruebas de reglas, bytes, predicción y dibujo
-NODE_PATH=$(npm root -g) node tests/e2e.mjs            # una partida de 90 segundos en tres navegadores
+blood test pond/ client/ --release                     # 30 pruebas de reglas, bytes, predicción y dibujo
+NODE_PATH=$(npm root -g) node tests/e2e.mjs            # una partida de 90 segundos en cuatro navegadores, uno de ellos haciendo trampas
 NODE_PATH=$(npm root -g) node tests/deploy.mjs         # una partida a través de nginx, y los límites; como root, también el cortafuegos
 node tests/load.mjs ws://127.0.0.1:9443 40 8           # 40 salas llenas, 8 segundos, contra un servidor con --per-address 0
 ```
@@ -147,5 +152,5 @@ Puede fallar `somebody caught a frog`, porque sus jugadores se mueven al azar: r
 
 - 8 jugadores por sala, 256 salas y 1.000 conexiones, los valores de red-sync. Los nombres tienen hasta 12 caracteres, y los repetidos llevan un número.
 - Un jugador que se corta tiene 10 segundos para volver al mismo asiento. Recargar la página lo pierde.
-- La letra del estanque solo tiene el alfabeto latino: los demás muestran `?` sobre el jugador. La lista de puntos sí los muestra bien.
-- Nadie lo ha probado todavía en un móvil real, entre dos ordenadores ni en internet.
+- La letra del estanque solo tiene el alfabeto latino: los demás muestran `?` sobre el jugador. La tabla de puntos sí los muestra bien.
+- Nadie lo ha probado todavía en un móvil real.

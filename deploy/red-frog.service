@@ -1,26 +1,58 @@
-# The match server, behind nginx. It starts again if it ends, but its matches are lost.
+# The match server, behind a tunnel or nginx. It starts again if it ends, but its matches are lost.
 [Unit]
-Description=Frog Hunt match server
+Description=Red Frog Hunt match server
 After=network.target
+StartLimitIntervalSec=0
 
 [Service]
-ExecStart=/opt/red-frog/red-frog --port 9443 --proxy 127.0.0.1
-Restart=always
-RestartSec=1
+ExecStart=/red-frog --port 19443 --proxy 127.0.0.1 --rooms 20
+MemoryMax=128M
 LimitNOFILE=4096
-MemoryMax=512M
+Slice=frogs.slice
+Restart=always
+RestartSec=2
+Nice=5
+OOMScoreAdjust=500
+
+# For it, /opt/red-frog is the whole disk: there are no files of others, and no shell. It can't
+# write, not even in /tmp.
 DynamicUser=yes
-NoNewPrivileges=yes
-CapabilityBoundingSet=
+RootDirectory=/opt/red-frog
+MountAPIVFS=yes
+LimitFSIZE=0
+PrivateDevices=yes
+PrivateIPC=yes
+PrivateUsers=yes
+ProtectProc=invisible
+ProcSubset=pid
 ProtectSystem=strict
 ProtectHome=yes
-PrivateTmp=yes
-PrivateDevices=yes
-ProtectKernelTunables=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
 ProtectKernelModules=yes
+ProtectKernelTunables=yes
 ProtectControlGroups=yes
-RestrictAddressFamilies=AF_INET
+UMask=0077
+
+# It can't become anybody else.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
 SystemCallArchitectures=native
+SystemCallErrorNumber=EPERM
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources connect
+
+# It answers on its port to this computer, and can't start a connection to anything: not to the
+# internet, and not to the other programs here.
+RestrictAddressFamilies=AF_INET
+IPAddressDeny=any
+IPAddressAllow=localhost
 
 [Install]
 WantedBy=multi-user.target
