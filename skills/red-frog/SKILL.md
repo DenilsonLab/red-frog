@@ -68,6 +68,7 @@ Certificates are read once, at the start. Rooms live in memory: a restart ends t
 |---|---|
 | Rules, constants, frogs, points | `pond/pond.blood` |
 | Who is the host, and the rooms for anybody | `pond/pond.blood`: `host`, `open`, `begin`. `Hunt.welcome_all` in `server/main.blood` |
+| Bots for who is alone | `pond/bots.blood`. `Pond.follow` in `pond.blood` says when they come and go |
 | Words that a name can’t have | `pond/names.blood`. The page asks first, and the server decides |
 | State as bytes, and its reader | `pond/wire.blood`: `Pond.write`, `View.read` |
 | Prediction and correction of your hunter | `client/client.blood`: `move_`, `state`, `shown` |
@@ -102,6 +103,8 @@ In `pond/pond.blood` unless another file is named. "Tests" are the ones in `pond
 | Number of frogs | `wanted` in `Pond.tick`: `6 + 2 * players` | If it goes over 22: `FROGS`, every `[Frog; 22]` and `[Frog {}; 22]`, and `[Seen; 22]` and `[Seen {}; 22]` in `wire.blood`. Up to 128. Tests: 10 and 22 |
 | Play alone, to try things | `p.players() < 2` in `Pond.start` | `game.js`: `disabled = all.length < 2`. Tests: the first one |
 | When matches for anybody start | `SOON`, 10 seconds, and `NEXT`, 12 | `game.js`: `NEXT` |
+| How many bots, and when they come | `CROWD`, players with them, `LONELY` and `HELLO` in `pond/bots.blood` | Tests: 3 players, two bots in seats 6 and 7 |
+| How well bots play | The pairs `if h.good { ... }` in `Pond.think` | Tests: between 8 and 20 points per match, and between 2 and 9 |
 | A word in names | `INSIDE`, `WHOLE` or `FINE` in `pond/names.blood`, which say what each one is for | `pond/names_tests.blood` |
 | The feel of the touch stick | `REACH` and `STILL` in `game.js`, in pixels | `tests/rooms.mjs` |
 | Time without playing | `AWAY`, seconds × 30: 5 minutes | `game.js`: "5 minutes". Tests: 8999 and 4001 |
@@ -122,7 +125,7 @@ In `pond/pond.blood` unless another file is named. "Tests" are the ones in `pond
 ## Test
 
 ```bash
-blood test pond/ client/ --release                     # 42 tests of rules, names, bytes, prediction and drawing
+blood test pond/ client/ --release                     # 46 tests of rules, names, bytes, prediction and drawing
 NODE_PATH=$(npm root -g) node tests/rooms.mjs          # links, leaving, the host, strangers, names and two thumbs
 NODE_PATH=$(npm root -g) node tests/e2e.mjs            # a 90-second match in four browsers, one of them cheating
 NODE_PATH=$(npm root -g) node tests/deploy.mjs         # a match through nginx, and the limits; as root, the firewall too
@@ -160,7 +163,7 @@ node tests/load.mjs ws://127.0.0.1:9443 40 8           # 40 full rooms, 8 second
 
 - 8 players per room, 256 rooms and 1,000 connections, which are the defaults of red-sync. Names have up to 12 characters, and repeated ones get a number.
 - The names filter is for English and has no list of everything: somebody will find a way around it.
-- Strangers meet only if they are there at the same time. There are no bots.
+- Strangers meet only if they are there at the same time. Until then, bots play with who is alone.
 - A cut player has 10 seconds to come back to the same seat. Reloading the page loses it.
 - The font of the pond has only Latin letters: other alphabets show `?` over the player. The table of scores shows them well.
 - Nobody has tried it yet on a real phone.

@@ -46,7 +46,7 @@ pub fn Pond.write(p: Pond, you: u64, mut out: std.bytes.Bytes) {
     for i in 0..SEATS {
         let h = p.hunters[i]
         if !h.here { continue }
-        out.push_byte(i.to_u8() | (if h.online { 128 } else { 0 }))
+        out.push_byte(i.to_u8() | (if h.online { 128 } else { 0 }) | (if h.bot { 64 } else { 0 }))
         out.push_u16_le(h.body.x.to_u16())
         out.push_u16_le(h.body.y.to_u16())
         out.push_byte(h.body.head.to_u8())
@@ -95,12 +95,12 @@ pub fn View.read(b: [u8]) -> Option<View> {
     let count = r.byte(b)
     for _ in 0..count {
         let who = r.byte(b)
-        let i = who & 127
+        let i = who & 63
         if i >= SEATS { return .None }
         let x = r.pair(b).to_i64()
         let y = r.pair(b).to_i64()
         let body = Body { x, y, head: r.byte(b) % HEADS, cool: r.byte(b), swing: r.byte(b), dizzy: r.byte(b) == 1, nx: r.pair(b).to_i64(), ny: r.pair(b).to_i64() }
-        let h = Hunter { here: true, online: who >= 128, body, score: r.pair(b), size: r.byte(b) }
+        let h = Hunter { here: true, online: who >= 128, bot: (who & 64) != 0, body, score: r.pair(b), size: r.byte(b) }
         if h.size > 48 { return .None }
         for k in 0..h.size { h.letters[k] = r.byte(b).to_u8() }
         v.hunters[i] = h

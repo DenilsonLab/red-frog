@@ -68,6 +68,7 @@ Los certificados se leen una vez, al arrancar. Las salas viven en memoria: un re
 |---|---|
 | Reglas, constantes, ranas, puntos | `pond/pond.blood` |
 | Quién es el anfitrión, y las salas para cualquiera | `pond/pond.blood`: `host`, `open`, `begin`. `Hunt.welcome_all` en `server/main.blood` |
+| Bots para quien está solo | `pond/bots.blood`. `Pond.follow`, en `pond.blood`, dice cuándo vienen y se van |
 | Palabras que un nombre no puede tener | `pond/names.blood`. La página pregunta antes, y decide el servidor |
 | El estado en bytes, y su lector | `pond/wire.blood`: `Pond.write`, `View.read` |
 | Predicción y corrección de tu cazador | `client/client.blood`: `move_`, `state`, `shown` |
@@ -102,6 +103,8 @@ En `pond/pond.blood` si no se dice otro archivo. "Pruebas" son las de `pond/pond
 | Número de ranas | `wanted` en `Pond.tick`: `6 + 2 * jugadores` | Si pasa de 22: `FROGS`, cada `[Frog; 22]` y `[Frog {}; 22]`, y `[Seen; 22]` y `[Seen {}; 22]` en `wire.blood`. Hasta 128. Pruebas: 10 y 22 |
 | Jugar a solas, para probar | `p.players() < 2` en `Pond.start` | `game.js`: `disabled = all.length < 2`. Pruebas: la primera |
 | Cuándo empiezan las partidas para cualquiera | `SOON`, 10 segundos, y `NEXT`, 12 | `game.js`: `NEXT` |
+| Cuántos bots, y cuándo vienen | `CROWD`, los jugadores contándolos, `LONELY` y `HELLO` en `pond/bots.blood` | Pruebas: 3 jugadores, dos bots en los asientos 6 y 7 |
+| Lo bien que juegan los bots | Las parejas `if h.good { ... }` de `Pond.think` | Pruebas: entre 8 y 20 puntos por partida, y entre 2 y 9 |
 | Una palabra en los nombres | `INSIDE`, `WHOLE` o `FINE` en `pond/names.blood`, que dicen para qué es cada una | `pond/names_tests.blood` |
 | El tacto del mando del móvil | `REACH` y `STILL` en `game.js`, en píxeles | `tests/rooms.mjs` |
 | Tiempo sin jugar | `AWAY`, segundos × 30: 5 minutos | `game.js`: "5 minutes". Pruebas: 8999 y 4001 |
@@ -122,7 +125,7 @@ En `pond/pond.blood` si no se dice otro archivo. "Pruebas" son las de `pond/pond
 ## Probar
 
 ```bash
-blood test pond/ client/ --release                     # 42 pruebas de reglas, nombres, bytes, predicción y dibujo
+blood test pond/ client/ --release                     # 46 pruebas de reglas, nombres, bytes, predicción y dibujo
 NODE_PATH=$(npm root -g) node tests/rooms.mjs          # enlaces, salir, el anfitrión, desconocidos, nombres y dos pulgares
 NODE_PATH=$(npm root -g) node tests/e2e.mjs            # una partida de 90 segundos en cuatro navegadores, uno de ellos haciendo trampas
 NODE_PATH=$(npm root -g) node tests/deploy.mjs         # una partida a través de nginx, y los límites; como root, también el cortafuegos
@@ -160,7 +163,7 @@ Puede fallar `somebody caught a frog`, porque sus jugadores se mueven al azar: r
 
 - 8 jugadores por sala, 256 salas y 1.000 conexiones, los valores de red-sync. Los nombres tienen hasta 12 caracteres, y los repetidos llevan un número.
 - El filtro de nombres es para el inglés y no lo tiene todo: alguien encontrará cómo saltárselo.
-- Los desconocidos solo se encuentran si están a la vez. No hay bots.
+- Los desconocidos solo se encuentran si están a la vez. Mientras tanto, unos bots juegan con quien está solo.
 - Un jugador que se corta tiene 10 segundos para volver al mismo asiento. Recargar la página lo pierde.
 - La letra del estanque solo tiene el alfabeto latino: los demás muestran `?` sobre el jugador. La tabla de puntos sí los muestra bien.
 - Nadie lo ha probado todavía en un móvil real.

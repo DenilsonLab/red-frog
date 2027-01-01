@@ -127,7 +127,7 @@ test "a room for anybody starts by itself, and goes on" {
     let p = Pond.new(3)
     p.open = true
     p.join(0, "Ann")
-    for _ in 0..1000 { p.tick() }
+    for _ in 0..100 { p.tick() }
     p.input(0, [2])
     assert p.phase == WAITING && p.left == 0
     p.join(1, "Ben")
@@ -147,11 +147,94 @@ test "a room for anybody starts by itself, and goes on" {
     let before = p.map.seed
     for _ in 0..NEXT { p.tick() }
     assert p.phase == PLAYING && p.map.seed != before
-    // Who stays alone goes back to waiting, in another pond.
+    // Who stays alone has bots in the next one.
     for _ in 0..MATCH { p.tick() }
     p.leave(0)
+    assert p.players() == 1
     for _ in 0..NEXT { p.tick() }
-    assert p.phase == WAITING && p.left == 0 && p.hunters[1].here
+    assert p.phase == PLAYING && p.people() == 1 && p.players() == CROWD && p.hunters[1].here
+}
+
+/// A room for anybody with one player, and the bots that came.
+priv fn lonely(seed: u64) -> Pond {
+    let p = Pond.new(seed)
+    p.open = true
+    p.join(0, "Ann")
+    for _ in 0..LONELY { p.tick() }
+    p
+}
+
+test "bots come for who waits alone, and go when people come" {
+    let p = Pond.new(3)
+    p.open = true
+    p.join(0, "Ann")
+    for _ in 1..LONELY { p.tick() }
+    assert p.players() == 1
+    p.tick()
+    assert p.players() == CROWD && p.people() == 1 && p.left == HELLO && p.hunters[7].bot && p.hunters[6].bot
+    assert p.hunters[7].name() != p.hunters[6].name()
+    for _ in 0..HELLO { p.tick() }
+    assert p.phase == PLAYING
+    // The one with fewest points goes.
+    p.hunters[7].score = 4
+    p.hunters[6].score = 2
+    p.join(1, "Ben")
+    assert p.people() == 2 && p.players() == 3 && p.hunters[7].bot && !p.hunters[6].here
+    p.join(2, "Cleo")
+    p.join(3, "Dan")
+    assert p.players() == 4 && p.people() == 4
+}
+
+test "a bot leaves its seat, but not the results" {
+    let p = lonely(5)
+    for i in 1..8u64 { p.join(i, "P$i") }
+    assert p.players() == 8 && p.people() == 8
+    let q = lonely(5)
+    for _ in 0..HELLO + MATCH { q.tick() }
+    assert q.phase == RESULTS
+    q.join(1, "Ben")
+    assert q.players() == 4
+    for _ in 0..NEXT { q.tick() }
+    assert q.phase == PLAYING && q.players() == 2 && q.people() == 2
+}
+
+test "a room for friends never has bots, and a bot never starts a match" {
+    let p = with(1)
+    for _ in 0..2000 { p.tick() }
+    assert p.players() == 1
+    let q = lonely(9)
+    q.leave(0)
+    q.join(3, "Zoe")
+    assert q.host == 3
+    // What a page sends is never for a bot.
+    q.input(7, [1, 1, 0, THROW, 0, 255])
+    assert q.hunters[7].queued == 0
+}
+
+test "bots can be beaten, catch something in any pond, and never throw faster" {
+    let (good, bad) = (0u64, 0u64)
+    for seed in 1..25u64 {
+        let p = lonely(seed * 7919)
+        for _ in 0..HELLO { p.tick() }
+        let since: [u64; 8] = [100; 8]
+        for _ in 0..MATCH {
+            let before = p
+            p.tick()
+            for i in 6..8u64 {
+                since[i] += 1
+                if p.hunters[i].body.cool > before.hunters[i].body.cool { assert since[i] >= RELOAD; since[i] = 0 }
+                let b = p.hunters[i].body
+                assert p.map.fits(b.x, b.y)
+            }
+        }
+        assert p.phase == RESULTS
+        good += p.hunters[7].score
+        bad += p.hunters[6].score
+        assert p.hunters[7].score + p.hunters[6].score >= 3
+    }
+    // Per match: 13 and 5. One that aims as soon as it can gets 25.
+    assert good > 24 * 8 && good < 24 * 20
+    assert bad > 24 * 2 && bad < 24 * 9
 }
 
 test "a finger goes any way, as fast as keys do" {

@@ -320,10 +320,10 @@ pre { margin: 12px 0 0; padding: 10px 14px; overflow-x: auto; border-left: 4px s
   #start:enabled { animation: call 1.4s ease-in-out infinite; }
   @keyframes call { 50% { filter: brightness(1.16); } }
   /* Who comes in, and what went wrong, are seen to arrive. */
-  #scores li, #ranking li { animation: arrive .3s cubic-bezier(.2, 1.4, .4, 1) backwards; }
-  #ranking li:nth-child(2) { animation-delay: .1s; }
-  #ranking li:nth-child(3) { animation-delay: .2s; }
-  #ranking li:nth-child(n + 4) { animation-delay: .3s; }
+  li.new { animation: arrive .3s cubic-bezier(.2, 1.4, .4, 1) backwards; }
+  #ranking .new:nth-child(2) { animation-delay: .1s; }
+  #ranking .new:nth-child(3) { animation-delay: .2s; }
+  #ranking .new:nth-child(n + 4) { animation-delay: .3s; }
   @keyframes arrive { from { transform: translateX(-16px); opacity: 0; } }
   #clock.soon { animation: beat 1s steps(4) infinite; }
   @keyframes beat { 0% { transform: scale(1.14); } 40% { transform: none; } }

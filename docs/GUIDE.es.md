@@ -8,8 +8,10 @@ Cómo se juega, cómo arrancarlo en tu ordenador, cómo jugar con amigos y cómo
 
 Escribe tu nombre, de hasta 12 letras. Después:
 
-- **Play with anyone** (jugar con cualquiera) te lleva a una sala con otras personas. Con dos jugadores la partida empieza sola en 10 segundos, y la siguiente, 12 segundos después de cada final. Si no hay nadie, espera, o manda el enlace de **Copy link** (copiar enlace).
+- **Play with anyone** (jugar con cualquiera) te lleva a una sala con otras personas. Con dos jugadores la partida empieza sola en 10 segundos, y la siguiente, 12 segundos después de cada final. Si no llega nadie en 5 segundos, juegan contigo dos bots, y siguen hasta que llegue alguien. Sus nombres empiezan por "Bot". Quien entra ocupa el sitio del que tenga menos puntos, y con dos personas la siguiente partida ya no tiene bots.
 - **Create a room for friends** (crear una sala para amigos) hace una sala que solo encuentra quien tenga su enlace o sus 6 letras. Quien abre el enlace solo tiene que escribir un nombre y elegir **Join room** (entrar en la sala). Tú eres el anfitrión: con dos jugadores o más, solo tú puedes elegir **Start** (empezar). Si te vas, el anfitrión es quien lleve más tiempo dentro.
+
+Puedes esperar en otra pestaña: el título de la página dice quién ha entrado, y suena un aviso.
 
 Antes de una partida puedes pasear y probar la red. Es un calentamiento (**Warm-up**): puedes atrapar ranas, pero los puntos empiezan con la partida. **Leave** (salir) te saca en cualquier momento: durante una partida púlsalo dos veces, y pierdes tus puntos.
 

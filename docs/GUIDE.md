@@ -8,8 +8,10 @@ How to play, how to start it on your computer, how to play with friends, and how
 
 Write your name, up to 12 letters. Then:
 
-- **Play with anyone** takes you to a room with other people. With two players the match starts by itself in 10 seconds, and the next one 12 seconds after each end. If you are alone, wait, or send the link of **Copy link**.
+- **Play with anyone** takes you to a room with other people. With two players the match starts by itself in 10 seconds, and the next one 12 seconds after each end. If nobody comes in 5 seconds, two bots play with you, and go on until somebody comes. Their names start with "Bot". Who joins takes the place of the one with fewest points, and with two people the next match has no bots.
 - **Create a room for friends** makes a room that only people with its link or its 6 letters can find. Who opens the link only has to write a name and choose **Join room**. You are the host: with two players or more, only you can choose **Start**. If you leave, the host is who has been there the longest.
+
+You can wait in another tab: its title says who joined, and there is a sound.
 
 Before a match you can walk around and try your net. It is a warm-up: you can catch frogs, but points start with the match. **Leave** takes you out at any moment: in a match, press it twice, and you lose your points.
 

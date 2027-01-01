@@ -26,6 +26,10 @@ Each thing has a limited number of tries to find its place, so making a map alwa
 
 A bad map would spoil a match, so a test looks for traps: a place without a way out, a frog that no net reaches, a player who starts inside of something. It went through 320,000 maps without finding one. We also broke the generator on purpose, to see that the test notices.
 
+## Nobody waits alone
+
+In a room for anybody, two bots play with who comes alone. They live in the rules of the server, in `pond/bots.blood`, and walk and throw with the same steps and the same second of recharge as people. They look at the pond only once or twice per second, and miss a little. Our first ones got 54 points per match; now one gets 13 and the other 5, so that people can win.
+
 ## Sounds without files
 
 `web/sound.js` makes every sound in the browser, from waves and noise. The rules say what happened, such as a throw or a catch, and the page plays it. Your own throw sounds at once, without waiting for the server.
@@ -69,7 +73,7 @@ This game could be written in any of them, and Rust comes closest. What Blood do
 
 | | |
 |---|---|
-| Rules, maps and drawing for the browser | 225 KB, 73 compressed |
+| Rules, maps and drawing for the browser | 254 KB, 79 compressed |
 | To draw a frame with 8 hunters | 0.5 ms. A screen of 60 Hz gives 16 |
 | To make a map and paint it | 12 ms, once for each match |
 | The match server, with nobody playing | 3.5 MB of memory |

@@ -1,0 +1,89 @@
+/// The hunters that the server plays, so that nobody waits alone in a room for anybody. They walk and
+/// throw with `Body.step`, like everybody: only what they press comes from here.
+namespace pond
+
+/// Hunters in a match for somebody who came alone, with them.
+pub const CROWD: u64 = 3
+/// Steps that somebody waits alone before the bots come, and from then to the match.
+pub const LONELY: u64 = 5 * 30
+pub const HELLO: u64 = 3 * 30
+
+priv const BOTS: [str; 7] = ["Bot Pip", "Bot Moss", "Bot Reed", "Bot Newt", "Bot Lily", "Bot Mud", "Bot Fern"]
+
+/// The players that are people.
+pub fn Pond.people(p: Pond) -> u64 {
+    let n: u64 = 0
+    for h in p.hunters { if h.here && !h.bot { n += 1 } }
+    n
+}
+
+/// Bots take the last seats, one better than the other, because people get the first ones.
+pub fn Pond.invite(mut p: Pond) {
+    let name = p.roll(BOTS.len)
+    for k in 0..SEATS {
+        if p.players() >= CROWD { return }
+        let i = SEATS - 1 - k
+        if p.hunters[i].here { continue }
+        p.seat(i, BOTS[(name + k) % BOTS.len])
+        p.hunters[i].bot = true
+        p.hunters[i].good = k % 2 == 0
+    }
+}
+
+pub fn Pond.dismiss(mut p: Pond) { for i in 0..SEATS { if p.hunters[i].bot { p.hunters[i] = Hunter {} } } }
+
+/// Somebody came: the bot with fewest points makes room.
+pub fn Pond.squeeze(mut p: Pond) {
+    let (least, who) = (std.u64.MAX, SEATS)
+    for i in 0..SEATS { if p.hunters[i].bot && p.hunters[i].score < least { least = p.hunters[i].score; who = i } }
+    if who < SEATS { p.hunters[who] = Hunter {} }
+}
+
+/// The heading closest to this way.
+priv fn towards(dx: i64, dy: i64) -> u64 {
+    let (best, head) = (std.i64.MIN, 0u64)
+    for k in 0..HEADS {
+        let d = dx * DX[k] + dy * DY[k]
+        if d > best { best = d; head = k }
+    }
+    head
+}
+
+/// What a bot presses in this step, and where it aims. It looks at the pond a few times per second
+/// and misses a little, as people do.
+pub fn Pond.think(mut p: Pond, mut h: Hunter) -> (u8, u8) {
+    let b = h.body
+    if h.wait > 0 { h.wait -= 1 } else {
+        let stuck = h.walks && far2(b.x, b.y, h.was_x, h.was_y) < 36 * UNIT * UNIT
+        h.was_x = b.x
+        h.was_y = b.y
+        h.walks = true
+        h.prey = FROGS
+        h.wait = if h.good { 16 + p.roll(16) } else { 26 + p.roll(26) }
+        if stuck { h.way = p.roll(HEADS) } else {
+            let best = std.i64.MAX
+            for i in 0..FROGS {
+                let f = p.frogs[i]
+                if !f.here { continue }
+                let d = far2(b.x, b.y, f.x, f.y) / 100 * (70 + p.roll(60)).to_i64()
+                if d < best { best = d; h.prey = i }
+            }
+            if h.prey < FROGS {
+                let f = p.frogs[h.prey]
+                let miss = if h.good { 9u64 } else { 12 }
+                h.way = (towards(f.x - b.x, f.y - b.y) + HEADS + p.roll(2 * miss + 1) - miss) % HEADS
+                // Close enough to throw from here.
+                let near = REACH - 6 * UNIT
+                h.walks = far2(b.x, b.y, f.x, f.y) > near * near
+            }
+        }
+    }
+    let net: u8 = 0
+    if h.prey < FROGS && b.cool == 0 {
+        let f = p.frogs[h.prey]
+        let (x, y) = along(h.way, REACH)
+        let close = far2(b.x + x, b.y + y, f.x, f.y) < CATCH * CATCH * 2
+        if f.here && close && p.roll(if h.good { 50 } else { 100 }) == 0 { net = THROW }
+    }
+    if h.walks { (stick(h.way) | net, AHEAD) } else { (net, h.way.to_u8()) }
+}
