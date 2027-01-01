@@ -34,7 +34,7 @@ With certificates you also need [red-https](https://github.com/DenilsonLab/red-h
 out/red-frog --cert out/cert/cert.pem --key out/cert/key.pem
 # another terminal:
 ../red-https/out/red-https --root out/web --cert out/cert/cert.pem --key out/cert/key.pem \
-  --csp "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' wss://localhost:9443"
+  --csp "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' wss://localhost:9443; require-trusted-types-for 'script'; trusted-types 'none'"
 ```
 
 Trust `out/cert/ca.pem` before you open <https://localhost:8443>. For Chromium on Linux:
@@ -97,6 +97,7 @@ In `pond/pond.blood` unless another file is named. "Tests" are the ones in `pond
 | Things in the way | `Map.scatter` in `map.blood`: `wanted`, and the list of `turn` | Keep the gap of 2 in `m.clear`: with it there is always a path. Run the test of the maps with `--seeds 0:2000` |
 | A new shape of water | `Map.dig`: another number for `shape`, and its planks in `Map.build` | `dice.roll(6)` in `Map.new`. The same test |
 | Recharge of the net | `RELOAD`, up to 255 | `game.js`: `(cool * 100) / 30`. Tests: 3, 10 and 30 throws |
+| The dash | `DASH_STEPS` and `BREATH`, steps, up to 255. Three paces per step: `paces` in `Body.step` | `game.js`: `(rush * 100) / 120` |
 | Size of the net | `NET`, the one that is drawn, and `CATCH`, the one that counts | |
 | How late a page can be and still catch what it saw | `BACK`, in steps, up to 15 | Tests: 22 steps ago is too long |
 | How frogs flee | `fear` in `Pond.hop`, `far` in `Pond.leap` | |
@@ -119,6 +120,7 @@ In `pond/pond.blood` unless another file is named. "Tests" are the ones in `pond
 - **Rules and maps:** server and `hunt.wasm` from the same build. The server sends the number of the map, not the map. `Pond.write` and `View.read` change together, byte by byte.
 - **`web/game.js` repeats values of `pond/`:** the phases, the bits of a move, `NEXT`, `SEATS`, 30 steps per second and `RELOAD`. It also takes 15 states per second from red-sync (`STATE`) and up to 4096 bytes for each.
 - **Size of the pond, 480 × 270:** `pond.blood`, `map.blood` (30 × 17 cells of 16), `client.blood`, `SIZE` in `draw.blood`, `game.js` and the canvas of `index.html`.
+- **Text from people** goes to the page only with `textContent` or `value`. The policy of `deploy/red-frog-page.service` forbids to make HTML from text, so `innerHTML` throws.
 - **Lengths of arrays** are numbers and not constants: `FROGS` and `SEATS` don't change them.
 - A function that the page calls needs `@export("hunt_…")`. Records that cross to WebAssembly need `@repr(C) @derive(Copy)`.
 

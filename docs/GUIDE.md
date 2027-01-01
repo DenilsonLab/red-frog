@@ -21,10 +21,13 @@ Names with bad words in English aren't allowed, also written with numbers, space
 |---|---|---|
 | Move | Arrows, or W A S D | Put a finger anywhere on the left half and slide it, in any direction |
 | Throw the net | Space bar, or aim and click with the mouse | Touch anywhere on the right half |
+| Dash | E, or the right button of the mouse | The **Dash** button, next to the net |
 
 The net lands in front of you, where the dashed circle is, and takes one second to be ready again. The dashed circle comes back when it is. With the mouse, the circle goes around you towards the pointer, while you walk any other way. The net reaches the same.
 
 You can hold the button to throw once per second, and nobody can throw faster: the server counts that second. Aiming gives many more points than throwing all the time.
+
+A dash takes you where you walk, three times as fast, for a quarter of a second. If you stand, it goes towards the mouse, or where you look. The bar under your feet fills in 4 seconds, and then you can dash again. Rocks and logs still stop you, and you can throw the net at the same time.
 
 The button at the top right, or the M key, turns off the sounds and the music, and your browser remembers it.
 
@@ -35,7 +38,7 @@ The button at the top right, or the M key, turns off the sounds and the music, a
 - You run on planks, and go slowly among reeds.
 - If there are two whirlpools, one takes you to the other. To use it again, walk out first.
 - The table at the side has the points of this match, in order. It goes away when the match ends.
-- A match is 90 seconds. Then you see who won, and the host can start another one in the same room, in another pond, with **Play again**.
+- A match is 90 seconds. Then you see who won, dancing with a crown over the table, and the host can start another one in the same room, in another pond, with **Play again**.
 
 If your connection is cut, you have 10 seconds to come back, and the page tries by itself. Don't reload it: that gives you a new seat with 0 points. If you press nothing for 5 minutes, you lose your seat.
 
@@ -92,7 +95,7 @@ Other computers can only connect with a certificate. You also need [red-https](h
 
    ```bash
    ../red-https/out/red-https --public --root out/web --cert out/cert/cert.pem --key out/cert/key.pem \
-     --csp "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' wss://$IP:9443"
+     --csp "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' wss://$IP:9443; require-trusted-types-for 'script'; trusted-types 'none'"
    ```
 
 5. Send `out/cert/ca.pem` to each friend. **Never send `key.pem`.** Each device must trust it before it can play: accepting the warning of the page isn't enough, because the match server can't show one.

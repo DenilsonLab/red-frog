@@ -206,3 +206,25 @@ test "the page hears each throw once, and its own frogs" {
     }
     assert threw == 10 && landed == 10 && took >= 3
 }
+
+test "the winner dances inside of the frame, whoever it is" {
+    for slot in 0..pond.SEATS {
+        let looks: Vec<Vec<u32>> = []
+        for beat in 0..16u64 {
+            let px: Vec<u32> = Vec.filled(36 * 44, 1)
+            dance(mut px, slot, slot, beat)
+            let drawn: u64 = 0
+            for c in px { if c != 0 { drawn += 1 } }
+            assert drawn > 300 && drawn < 1200
+            // The feet and the sides are free, so nothing is cut.
+            for x in 0..36u64 { assert px[x] == 0 && px[43 * 36 + x] == 0 }
+            for y in 0..44u64 { assert px[y * 36] == 0 && px[y * 36 + 35] == 0 }
+            if beat > 0 { assert looks[beat - 1].view_of() != px.view_of() }
+            looks.push(move px)
+        }
+    }
+    // Another size is left as it was.
+    let small: Vec<u32> = Vec.filled(10, 7)
+    dance(mut small, 0, 0, 0)
+    for c in small { assert c == 7 }
+}

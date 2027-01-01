@@ -6,7 +6,7 @@ Red Frog Hunt: de 2 a 8 jugadores cazan ranas en el mismo estanque, en el ordena
 
 ![Ocho cazadores con redes entre ranas rojas, nenúfares y puentes, y la tabla de puntos a su lado](docs/match.png)
 
-Cada jugador tiene una red que se recarga en un segundo. Una rana roja vale 1 punto, y una dorada, más rápida, vale 3. A los 90 segundos gana quien tenga más puntos. Cada partida es en un estanque nuevo, hecho a partir de un número: rocas, troncos y arbustos en medio, tablas para correr, juncos que te frenan y remolinos que te llevan al otro lado. Juega con quien esté, o crea una sala, comparte su enlace y empieza cuando seáis al menos dos. El juego está en inglés.
+Cada jugador tiene una red que se recarga en un segundo, y un impulso que se recarga en cuatro. Una rana roja vale 1 punto, y una dorada, más rápida, vale 3. A los 90 segundos gana quien tenga más puntos. Cada partida es en un estanque nuevo, hecho a partir de un número: rocas, troncos y arbustos en medio, tablas para correr, juncos que te frenan y remolinos que te llevan al otro lado. Juega con quien esté, o crea una sala, comparte su enlace y empieza cuando seáis al menos dos. El juego está en inglés.
 
 - [Guía](docs/GUIDE.es.md): cómo se juega, también con amigos, y cómo cambiar el juego.
 - [Cómo se hizo](docs/HOW-IT-WAS-MADE.es.md): los mapas, los puntos que nadie puede falsificar y qué aporta Blood.
@@ -26,7 +26,7 @@ En otra terminal:
 
 ```bash
 ../red-https/out/red-https --root out/web --cert out/cert/cert.pem --key out/cert/key.pem \
-  --csp "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' wss://localhost:9443"
+  --csp "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' wss://localhost:9443; require-trusted-types-for 'script'; trusted-types 'none'"
 ```
 
 Confía antes en `out/cert/ca.pem` en tu sistema: el navegador no deja que una página se salte el aviso para el servidor de partidas. Después abre <https://localhost:8443>.

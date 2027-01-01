@@ -122,6 +122,14 @@ pub fn web_you(c: Client) -> u32 { c.new.you.to_u32() }
 @export("hunt_cool")
 pub fn web_cool(c: Client) -> u32 { c.body.cool.to_u32() }
 
+/// Steps until you can dash again.
+@export("hunt_rush")
+pub fn web_rush(c: Client) -> u32 { c.body.rush.to_u32() }
+
+/// Who won, dancing: 36 by 44, and a step for each `beat`.
+@export("hunt_dance")
+pub fn web_dance(mut px: [u32], look: u32, slot: u32, beat: u32) { dance(mut px, look.to_u64(), slot.to_u64() % pond.SEATS, beat.to_u64()) }
+
 /// 0: nobody in this seat. 1: somebody. 2: somebody whose connection is cut. 3: a bot.
 @export("hunt_seat")
 pub fn web_seat(c: Client, slot: u32) -> u32 {

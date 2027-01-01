@@ -200,7 +200,7 @@ const checks = {
     const r = await ann.$eval("#pond", (c) => { const { left, top, width, height } = c.getBoundingClientRect(); return { left, top, width, height }; });
     await moves();
     await sleep(120);
-    assert.ok((await moves()).every((m) => m[6] === 255), "without the mouse, the net goes ahead");
+    assert.ok((await moves()).every((m) => m[6] === 128), "without the mouse, the net goes ahead");
     // To each corner, while the keys walk to one side.
     await ann.keyboard.down("KeyA");
     for (const [x, y, from, to] of [[1.01, .2, 48, 64], [.98, .98, 0, 16], [.02, .98, 16, 32], [.02, .02, 32, 48]]) {
@@ -221,7 +221,7 @@ const checks = {
     // The space bar throws where they walk.
     await ann.keyboard.press("Space");
     await sleep(100);
-    assert.equal((await moves()).at(-1)[6], 255);
+    assert.equal((await moves()).at(-1)[6], 128);
     // Muted with the button, and it stays after a reload. The space bar is still for the net.
     await ann.click("#sound");
     assert.equal(await ann.getAttribute("#sound", "aria-pressed"), "true");
@@ -238,6 +238,97 @@ const checks = {
     await ann.press("body", "KeyM");
     assert.equal(await ann.getAttribute("#sound", "aria-pressed"), "false");
     await ann.context().close();
+  },
+  async "a dash with the key, the right button and a third finger"() {
+    const ann = await open("Ann");
+    await ann.click("#create");
+    await on(ann, "lobby");
+    await sleep(900);
+    const moves = (page) => page.evaluate(() => globalThis.sent.splice(0).filter((m) => m[1] === 1));
+    const ready = (page) => page.$eval("#dash", (d) => parseFloat(d.style.getPropertyValue("--ready")));
+    await moves(ann);
+    await ann.keyboard.down("KeyD");
+    await ann.keyboard.press("KeyE");
+    await sleep(150);
+    const m = (await moves(ann)).filter((m) => m[6] & 64);
+    assert.ok(m.length > 0 && m.every((m) => m[4] === 8 || m[4] === 2), `${m}`);
+    assert.ok(await ready(ann) < 15);
+    await shoot(ann, "r-dash");
+    await ann.keyboard.up("KeyD");
+    await ann.waitForFunction(() => document.getElementById("dash").style.getPropertyValue("--ready") === "100%", null, { timeout: 6000 });
+    const r = await ann.$eval("#pond", (c) => { const { left, top, width, height } = c.getBoundingClientRect(); return { left, top, width, height }; });
+    await ann.mouse.move(r.left + r.width * .5, r.top + r.height * .8);
+    // With the left button already down, the browser only tells of the right one as a move.
+    await ann.mouse.down();
+    await sleep(100);
+    await moves(ann);
+    await ann.mouse.down({ button: "right" });
+    await sleep(100);
+    const both = await moves(ann);
+    assert.ok(both.some((m) => m[6] & 64) && both.at(-1)[4] & 16, `${both}`);
+    await ann.mouse.up({ button: "right" });
+    await ann.mouse.up();
+    await sleep(100);
+    assert.ok(!((await moves(ann)).at(-1)[4] & 16), "nothing stays pressed");
+    assert.ok(await ready(ann) < 15, "the server and the page agree");
+    await ann.context().close();
+
+    const ben = await open("Ben", devices["iPhone 13"]);
+    await ben.tap("#create");
+    await on(ben, "lobby");
+    await sleep(900);
+    const cdp = await ben.context().newCDPSession(ben);
+    const touch = (type, ...points) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([id, x, y]) => ({ id, x, y })) });
+    const box = async (id) => { const b = await (await ben.$(id)).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+    const dash = await box("#dash"), net = await box("#throw");
+    await touch("touchStart", [1, 60, 560]);
+    await touch("touchMove", [1, 100, 560]);
+    await touch("touchStart", [1, 100, 560], [2, ...net]);
+    await moves(ben);
+    await touch("touchStart", [1, 100, 560], [2, ...net], [3, ...dash]);
+    await sleep(150);
+    const three = await moves(ben);
+    assert.ok(three.some((m) => m[6] & 64 && m[4] & 16 && m[4] & 128), `${three}`);
+    await shoot(ben, "r-dash-phone");
+    await touch("touchEnd");
+    await ben.context().close();
+  },
+  async "text with code inside is only text"() {
+    // What people can write: a name, a code, a link, and what the browser keeps.
+    const names = ["<img src=x>", "<b>hi</b>", "\"><svg>", "&lt;i&gt;", "'-alert()-'", "`${1+1}`", "a</script>"];
+    const room = await open("", {}, `?room=${encodeURIComponent('"><img src=x onerror=alert(1)>')}`);
+    room.on("dialog", () => errors.push("a dialog opened"));
+    assert.equal(await room.$eval("#code", (c) => c.value), "");
+    await room.evaluate(() => localStorage.setItem("name", '"><img src=x onerror=alert(1)>'));
+    await room.reload();
+    await room.waitForSelector("body[data-screen=menu]");
+    assert.ok((await room.inputValue("#name")).startsWith('">'));
+    await room.fill("#name", "<u>host</u>");
+    await room.click("#create");
+    await on(room, "lobby");
+    const code = new URL(room.url()).searchParams.get("room");
+    // All but the rows of the table, which are the same for everybody.
+    const made = () => room.evaluate(() => [...document.querySelectorAll("*")].filter((e) => !e.closest("#scores li")).length);
+    const before = await made();
+    const all = [];
+    for (const name of names) {
+      const ws = new WebSocket("ws://127.0.0.1:9461");
+      await new Promise((ok) => { ws.onopen = ok; });
+      ws.send(Uint8Array.from([2, ...new TextEncoder().encode(code + name)]));
+      all.push(ws);
+    }
+    await room.waitForFunction(() => document.querySelectorAll("#scores li").length === 8);
+    const shown = await room.$$eval("#scores li span", (l) => l.map((s) => s.textContent));
+    for (const name of ["<u>host</u>", ...names]) assert.ok(shown.includes(name), `${name} in ${shown}`);
+    await room.waitForFunction(() => document.getElementById("notice").textContent.endsWith("joined"));
+    assert.equal(await made(), before, "nobody can add anything to the page");
+    assert.equal(await room.$$eval("#scores span *, #notice *, #wait *", (l) => l.length), 0);
+    for (const ws of all) ws.close();
+    await room.context().close();
+    // Lines and zeros in a name don't get to anybody.
+    const words = (x) => [...new TextEncoder().encode(x)];
+    assert.deepEqual(await raw(1, [0xff, 0xfe]), [19, 3]);
+    assert.deepEqual(await raw(1, words("\u202e\u0000\r\n")), [19, 3]);
   },
   async "names with bad words stop at the page, and at the server"() {
     const page = await open("sh1t");

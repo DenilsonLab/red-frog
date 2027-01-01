@@ -6,6 +6,7 @@ test "bad words are refused, however they are written" {
         "fuck", "FUCK", "Fuuuuck", "fuckyou", "xXfuckXx", "f u c k", "f.u.c.k", "f_u_c_k", "fu ck", "f*ck", "f**k", "fück", "ｆｕｃｋ", "fuсk",
         "sh1t", "$$hit", "5h1t", "bullshit", "b!tch", "b1tches", "B I T C H", "c*nt", "s1ut", "nigger", "n1gg3r", "niggggger", "nigga", "fagg0t", "fag123",
         "ass", "a55", "A S S", "BigAss", "asses", "assh0le", "dick", "BigDick", "dicks", "d1ck", "cock", "penis", "p3n1s", "rape", "rapist", "nazi", "Hitler", "tits", "cum", "phuck", "fvck",
+        "Bot", "b0t", "Bot Lily",
     ] { assert !decent(name) }
 }
 
@@ -13,7 +14,7 @@ test "names of people, places and things are fine" {
     for name in [
         "Ann", "Zoë", "花子", "José", "می خواهم", "Player 1", "1337", "***", "!!!", "", "Cassandra", "Bass", "Glass", "Hassan", "Assia", "Titan", "Titus", "Peacock", "Hancock", "Dickens", "Dickson",
         "Therapist", "Grape", "Draper", "Scunthorpe", "Matsushita", "Ashita", "Miss Hitch", "Rabbit Chan", "Niger", "Nigel", "Saltwater", "Raccoon", "Cumbria", "Document", "Nazir",
-        "Analyst", "Sussex", "Swanky", "Pakistan", "Spice", "Class 4", "Mass Effect", "Pen Island", "Night", "Nicki", "Frogger", "Duck", "Chuck", "Huck Finn", "Fatima", "Kaito", "Anastasia", "Wolfgang III",
+        "Analyst", "Sussex", "Swanky", "Pakistan", "Spice", "Class 4", "Mass Effect", "Pen Island", "Night", "Nicki", "Frogger", "Duck", "Chuck", "Huck Finn", "Fatima", "Kaito", "Botany", "Abbott", "Robot", "Anastasia", "Wolfgang III",
     ] { assert decent(name) }
 }
 

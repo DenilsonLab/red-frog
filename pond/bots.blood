@@ -85,5 +85,8 @@ pub fn Pond.think(mut p: Pond, mut h: Hunter) -> (u8, u8) {
         let close = far2(b.x + x, b.y + y, f.x, f.y) < CATCH * CATCH * 2
         if f.here && close && p.roll(if h.good { 50 } else { 100 }) == 0 { net = THROW }
     }
-    if h.walks { (stick(h.way) | net, AHEAD) } else { (net, h.way.to_u8()) }
+    // The good one runs after what is not far.
+    let far = if h.prey < FROGS { far2(b.x, b.y, p.frogs[h.prey].x, p.frogs[h.prey].y) } else { 0 }
+    let runs = h.good && h.walks && b.rush == 0 && far > 60 * 60 * UNIT * UNIT && far < 120 * 120 * UNIT * UNIT && p.roll(40) == 0
+    if h.walks { (stick(h.way) | net, AHEAD | (if runs { DASH } else { 0 })) } else { (net, h.way.to_u8()) }
 }

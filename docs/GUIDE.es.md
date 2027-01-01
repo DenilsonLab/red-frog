@@ -21,10 +21,13 @@ No se admiten nombres con palabrotas en inglés, tampoco escritas con números, 
 |---|---|---|
 | Moverte | Flechas, o W A S D | Pon un dedo en cualquier punto de la mitad izquierda y deslízalo, en cualquier dirección |
 | Lanzar la red | Barra espaciadora, o apunta y haz clic con el ratón | Toca cualquier punto de la mitad derecha |
+| Impulso | E, o el botón derecho del ratón | El botón **Dash**, junto al de la red |
 
 La red cae delante de ti, donde está el círculo de puntos, y tarda un segundo en estar lista otra vez. El círculo vuelve a salir cuando lo está. Con el ratón, el círculo gira a tu alrededor hacia el puntero, mientras caminas hacia cualquier otro lado. La red llega igual de lejos.
 
 Puedes mantener pulsado el botón para lanzar una vez por segundo, y nadie puede lanzar más rápido: el servidor cuenta ese segundo. Apuntar da muchos más puntos que lanzar sin parar.
+
+Un impulso te lleva hacia donde caminas, tres veces más rápido, durante un cuarto de segundo. Si estás quieto, va hacia el ratón, o hacia donde miras. La barra bajo tus pies se llena en 4 segundos, y entonces puedes repetirlo. Las rocas y los troncos te paran igual, y puedes lanzar la red a la vez.
 
 El botón de arriba a la derecha, o la tecla M, quita los sonidos y la música, y tu navegador lo recuerda.
 
@@ -35,7 +38,7 @@ El botón de arriba a la derecha, o la tecla M, quita los sonidos y la música, 
 - Sobre las tablas corres, y entre los juncos vas despacio.
 - Si hay dos remolinos, uno te lleva al otro. Para usarlo otra vez, sal antes de él.
 - La tabla del lado tiene los puntos de esta partida, en orden. Desaparece cuando la partida termina.
-- Una partida dura 90 segundos. Después ves quién ha ganado, y el anfitrión puede empezar otra en la misma sala, en otro estanque, con **Play again** (jugar otra vez).
+- Una partida dura 90 segundos. Después ves quién ha ganado, bailando con una corona sobre la tabla, y el anfitrión puede empezar otra en la misma sala, en otro estanque, con **Play again** (jugar otra vez).
 
 Si se corta tu conexión, tienes 10 segundos para volver, y la página lo intenta sola. No la recargues: te daría un asiento nuevo con 0 puntos. Si pasas 5 minutos sin pulsar nada, pierdes tu asiento.
 
@@ -92,7 +95,7 @@ Los demás ordenadores solo pueden conectarse con un certificado. Necesitas adem
 
    ```bash
    ../red-https/out/red-https --public --root out/web --cert out/cert/cert.pem --key out/cert/key.pem \
-     --csp "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' wss://$IP:9443"
+     --csp "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' wss://$IP:9443; require-trusted-types-for 'script'; trusted-types 'none'"
    ```
 
 5. Manda `out/cert/ca.pem` a cada amigo. **No mandes nunca `key.pem`.** Cada aparato tiene que confiar en él antes de jugar: no basta con aceptar el aviso de la página, porque el servidor de partidas no puede mostrar ninguno.

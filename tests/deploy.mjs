@@ -83,6 +83,10 @@ try {
   await ann.waitForSelector("body[data-screen=playing]", { timeout: 10_000, state: "attached" });
   assert.deepEqual(errors, []);
   console.log("pass a match through nginx");
+  // The browser refuses to make HTML from text, wherever it comes from.
+  const made = await browser.contexts()[0].pages()[0].evaluate(() => { try { document.body.insertAdjacentHTML("beforeend", "<i id=bad></i>"); } catch (e) { return e.name; } return document.getElementById("bad") ? "made" : ""; });
+  assert.equal(made, "TypeError");
+  console.log("pass the browser makes no HTML from text");
 
   const got = [];
   for (let i = 0; i < 40; i++) got.push(await play("127.0.1.1", `X-Forwarded-For: 10.0.0.${i}\r\n`));

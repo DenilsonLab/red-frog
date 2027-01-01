@@ -53,6 +53,10 @@ pub const CATCH: i64 = 26 * 16
 /// A page shows the frogs as they were a moment ago, so a net takes what its hunter saw under it. But
 /// not from more steps ago than these, whatever the page says: 400 milliseconds.
 pub const BACK: u64 = 12
+/// A dash lasts `DASH_STEPS`, three times as fast, and the next one waits `BREATH` from its start: 4
+/// seconds.
+pub const DASH_STEPS: u64 = 8
+pub const BREATH: u64 = 4 * 30
 /// `Body.swing` when no net is out.
 pub const REST: u64 = 255
 
@@ -113,12 +117,16 @@ pub struct Body {
     pub ny: i64,
     /// Whether they came out of a whirlpool and are still in it.
     pub dizzy: bool,
+    /// Steps until they can dash again.
+    pub rush: u64,
 }
+
+pub fn Body.dashes(b: Body) -> bool { b.rush > BREATH - DASH_STEPS }
 
 /// Where they look, from 0 (east) to 7, clockwise: the closest to where they go.
 pub fn Body.face(b: Body) -> u64 { (b.head + 4) / 8 % 8 }
 
-pub fn Body.at(x: i64, y: i64) -> Body { Body { x, y, head: 16, cool: 0, swing: REST, nx: 0, ny: 0, dizzy: false } }
+pub fn Body.at(x: i64, y: i64) -> Body { Body { x, y, head: 16, cool: 0, swing: REST, nx: 0, ny: 0, dizzy: false, rush: 0 } }
 
 pub fn Body.start(slot: u64) -> Body {
     let (x, y) = start_spot(slot)
@@ -180,16 +188,23 @@ priv fn Body.spin(mut b: Body, m: Map) {
     b.dizzy = false
 }
 
-/// The aim of who has no mouse: the net goes where they walk.
-pub const AHEAD: u8 = 255
+/// The bits of an aim, besides a heading. Who has no mouse: the net goes where they walk.
+pub const AHEAD: u8 = 128
+/// To dash where they walk, or where they aim if they stand.
+pub const DASH: u8 = 64
 
 /// One step with these buttons, and the heading of the net. Returns whether the net lands in it.
 pub fn Body.step(mut b: Body, m: Map, buttons: u8, aimed: u8) -> bool {
-    if heading(buttons) is .Some(head) {
-        b.head = head
-        b.walk(m)
-    }
-    if aimed.to_u64() < HEADS { b.head = aimed.to_u64() }
+    let aims = (aimed & AHEAD) == 0
+    let to = (aimed & 63).to_u64()
+    if b.rush > 0 { b.rush -= 1 }
+    if (aimed & DASH) != 0 && b.rush == 0 { b.rush = BREATH }
+    let way = heading(buttons)
+    if way is .Some(head) { b.head = head } else if aims { b.head = to }
+    // Walking three times never jumps over anything.
+    let paces: u64 = if b.dashes() { 3 } else if way is .Some(_) { 1 } else { 0 }
+    for _ in 0..paces { b.walk(m) }
+    if aims { b.head = to }
     b.spin(m)
     if b.cool > 0 { b.cool -= 1 }
     if b.swing != REST {
@@ -214,7 +229,7 @@ pub struct Hunter {
     pub here: bool = false,
     pub online: bool = false,
     pub score: u64 = 0,
-    pub body: Body = Body { x: 0, y: 0, head: 16, cool: 0, swing: 255, nx: 0, ny: 0, dizzy: false },
+    pub body: Body = Body { x: 0, y: 0, head: 16, cool: 0, swing: 255, nx: 0, ny: 0, dizzy: false, rush: 0 },
     /// The number of the last move used.
     pub ack: u16 = 0,
     /// UTF-8, `size` bytes of it.
@@ -224,7 +239,7 @@ pub struct Hunter {
     priv seqs: [u16; 4] = [0; 4],
     /// The step of the pond that they saw with each move.
     priv seens: [u8; 4] = [0; 4],
-    priv aims: [u8; 4] = [255; 4],
+    priv aims: [u8; 4] = [128; 4],
     priv queued: u64 = 0,
     priv saved: u64 = 0,
     /// Steps since the last time they pressed something.
@@ -374,8 +389,8 @@ pub fn Pond.leave(mut p: Pond, slot: u64) {
 
 /// A message from a page: `1, number (2 bytes), buttons, step, aim` is a move:
 /// `step` is the last byte of the step of the pond that they were seeing, and `aim` the heading of
-/// the net, or `AHEAD`. And `2` starts a match
-/// if it comes from the host. Anything else is ignored.
+/// the net, or `AHEAD`, and `DASH`. And `2` starts a match if it comes from the
+/// host. Anything else is ignored.
 pub fn Pond.input(mut p: Pond, slot: u64, data: [u8]) {
     if slot >= SEATS || !p.hunters[slot].here || p.hunters[slot].bot { return }
     if data.len == 1 && data[0] == 2 {
@@ -477,7 +492,7 @@ priv fn Pond.hunt(mut p: Pond, slot: u64) {
     while used < h.queued && h.saved > 0 {
         h.saved -= 1
         h.ack = h.seqs[used]
-        if h.moves[used] != 0 { h.still = 0 }
+        if h.moves[used] != 0 || (h.aims[used] & DASH) != 0 { h.still = 0 }
         let lands = h.body.step(p.map, h.moves[used], h.aims[used])
         if lands { h.score += p.catches(h.body, h.seens[used]) }
         used += 1

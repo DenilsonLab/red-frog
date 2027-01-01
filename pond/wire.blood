@@ -53,6 +53,7 @@ pub fn Pond.write(p: Pond, you: u64, mut out: std.bytes.Bytes) {
         out.push_byte(h.body.cool.to_u8())
         out.push_byte(h.body.swing.to_u8())
         out.push_byte(if h.body.dizzy { 1 } else { 0 })
+        out.push_byte(h.body.rush.to_u8())
         out.push_u16_le(h.body.nx.to_u16())
         out.push_u16_le(h.body.ny.to_u16())
         out.push_u16_le(std.num.min(h.score, 60_000).to_u16())
@@ -99,7 +100,7 @@ pub fn View.read(b: [u8]) -> Option<View> {
         if i >= SEATS { return .None }
         let x = r.pair(b).to_i64()
         let y = r.pair(b).to_i64()
-        let body = Body { x, y, head: r.byte(b) % HEADS, cool: r.byte(b), swing: r.byte(b), dizzy: r.byte(b) == 1, nx: r.pair(b).to_i64(), ny: r.pair(b).to_i64() }
+        let body = Body { x, y, head: r.byte(b) % HEADS, cool: r.byte(b), swing: r.byte(b), dizzy: r.byte(b) == 1, rush: std.num.min(r.byte(b), BREATH), nx: r.pair(b).to_i64(), ny: r.pair(b).to_i64() }
         let h = Hunter { here: true, online: who >= 128, bot: (who & 64) != 0, body, score: r.pair(b), size: r.byte(b) }
         if h.size > 48 { return .None }
         for k in 0..h.size { h.letters[k] = r.byte(b).to_u8() }

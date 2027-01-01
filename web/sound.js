@@ -77,6 +77,8 @@ const tune = (notes, gap, time, volume, type) => notes.forEach((n, i) => note(n,
 const SOUNDS = {
   press: () => note(440, 330, 0.07, 0.16, { type: "sine" }),
   throw: () => air(500, 1700, 0.18, 0.4),
+  dash: () => { air(350, 2200, 0.24, 0.32); note(196, 392, 0.16, 0.14, { type: "sine" }); },
+  rested: () => note(587, 784, 0.07, 0.05, { type: "sine" }),
   land: () => { note(240, 90, 0.1, 0.22); air(900, 350, 0.1, 0.2); },
   // Never twice the same, because it is the one that is heard most.
   catch: () => { const up = 0.94 + Math.random() * 0.12; tune([523 * up, 784 * up], 0.07, 0.16, 0.3); },

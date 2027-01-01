@@ -28,7 +28,7 @@ A bad map would spoil a match, so a test looks for traps: a place without a way 
 
 ## Nobody waits alone
 
-In a room for anybody, two bots play with who comes alone. They live in the rules of the server, in `pond/bots.blood`, and walk and throw with the same steps and the same second of recharge as people. They look at the pond only once or twice per second, and miss a little. Our first ones got 54 points per match; now one gets 13 and the other 5, so that people can win.
+In a room for anybody, two bots play with who comes alone. They live in the rules of the server, in `pond/bots.blood`, and walk and throw with the same steps and the same second of recharge as people. They look at the pond only once or twice per second, and miss a little. Our first ones got 54 points per match; now one gets 13 and the other 3, so that people can win.
 
 ## Sounds without files
 
@@ -42,6 +42,8 @@ The music is four bars that go round, with drops that change each time. It has m
 - The number of the map says nothing about where the next frog will come out: they come from two different halves of the seed.
 - What you see is a moment late, because it crosses the internet, and frogs run. So the server remembers the last steps, and a net takes what its hunter saw under it. It looks back 400 milliseconds at most: a page that lies about the moment can choose among those, and can't invent a frog.
 - A net takes one second to be ready, and the server counts it. We sent it twice the moves, and moves in bursts, for 20 seconds: no seat threw more than 20 nets.
+- A dash waits 4 seconds, and the server counts them too. It is three steps in one, each with its own check, so nobody goes through a rock.
+- A name, a code or a link with HTML inside is shown as text. The page never makes HTML from text, and a policy tells the browser to refuse it if it ever tried. `tests/rooms.mjs` comes in with seven names like `<img src=x>`, and they are seen as they are, without making anything in the page.
 - In `tests/e2e.mjs`, a player called Eve sends made-up states and points through her real connection during a whole match. She ends with 0.
 - The table is only there during the match, and nothing is stored.
 

@@ -121,6 +121,10 @@ label { line-height: 1.2; }
 
 #results:focus-visible { outline: none; }
 #results h2 { font-size: 2.5rem; line-height: 1.1; text-align: center; text-wrap: balance; color: var(--gold); text-shadow: 0 3px 0 var(--ink); margin-bottom: 12px; }
+/* The winner dances on the edge of the board. */
+#dancers { display: flex; justify-content: center; gap: 4px; margin: -104px 0 2px; }
+#dancers:empty { display: none; }
+#dancers canvas { width: 108px; height: 132px; }
 #results .pair { margin-top: 14px; }
 #next { margin-top: 12px; text-align: center; }
 #next:empty { display: none; }
@@ -187,15 +191,17 @@ li.away { opacity: .5; }
 #more { position: absolute; inset: auto auto 14px 50%; translate: -50% 0; padding: 8px 14px; color: #fff; background: rgb(0 0 0 / .5); border-radius: 4px; text-underline-offset: 4px; white-space: nowrap; }
 
 #controls { display: none; }
-#stick, #throw { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#stick, #throw, #dash { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #stick { position: relative; width: 140px; height: 140px; border-radius: 50%; border: 4px solid var(--rim); background: var(--plank); }
 /* It can be over the pond: what is under it has to be seen. */
 #stick.on { background: rgb(0 0 0 / .14); border-color: rgb(255 255 255 / .5); }
 #stick.on i { opacity: .75; }
 #stick i { position: absolute; inset: 38px; border-radius: 50%; background: var(--leaf); border: 4px solid var(--ink); }
-#throw { display: grid; place-content: center; width: 112px; height: 112px; border-radius: 50%; font-size: 1.5rem; color: var(--ink); box-shadow: none; border: 5px solid var(--rim); background: conic-gradient(var(--gold) var(--ready, 100%), color-mix(in srgb, var(--gold) 40%, var(--ink)) 0); }
+#throw, #dash { display: grid; place-content: center; width: 112px; height: 112px; border-radius: 50%; font-size: 1.5rem; color: var(--ink); box-shadow: none; border: 5px solid var(--rim); background: conic-gradient(var(--gold) var(--ready, 100%), color-mix(in srgb, var(--gold) 40%, var(--ink)) 0); }
 
-#throw.on { scale: .92; }
+#dash { width: 76px; height: 76px; margin: 0 10px 0 auto; align-self: end; font-size: 1.1875rem; background: conic-gradient(var(--foam) var(--ready, 100%), color-mix(in srgb, var(--foam) 45%, var(--leaf)) 0); }
+
+#throw.on, #dash.on { scale: .92; }
 
 /* What each moment shows */
 
@@ -287,7 +293,8 @@ pre { margin: 12px 0 0; padding: 10px 14px; overflow-x: auto; border-left: 4px s
     #stick { width: 92px; height: 92px; }
     #stick i { inset: 20px; }
     body:is([data-screen=lobby], [data-screen=playing]) #controls { position: fixed; z-index: 2; inset: auto 0 0; pointer-events: none; }
-    #stick, #throw { opacity: .8; }
+    #stick, #throw, #dash { opacity: .8; }
+    #dash { pointer-events: auto; }
     body[data-screen=lobby] #stick:not(.on) { visibility: hidden; }
   }
 }
@@ -296,6 +303,7 @@ pre { margin: 12px 0 0; padding: 10px 14px; overflow-x: auto; border-left: 4px s
   #stick { width: 104px; height: 104px; }
   #stick i { inset: 26px; }
   #throw { width: 92px; height: 92px; }
+  #dash { width: 68px; height: 68px; }
 }
 
 /* A short screen: the boards get smaller. */
@@ -306,6 +314,10 @@ pre { margin: 12px 0 0; padding: 10px 14px; overflow-x: auto; border-left: 4px s
   #ranking { grid-template-rows: repeat(4, auto); grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
   #more { display: none; }
 }
+
+/* Room over the table for who dances. */
+@media (max-height: 600px) and (orientation: portrait) { #results { scale: .84; translate: -50% calc(-50% + 16px); } }
+@media (max-height: 340px) { #results { scale: .68; translate: -50% calc(-50% + 14px); } }
 
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 @media (prefers-reduced-motion: no-preference) {
