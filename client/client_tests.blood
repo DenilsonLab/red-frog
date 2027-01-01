@@ -1,0 +1,96 @@
+/// The page against the real rules, with a slow network in between.
+namespace client
+
+priv fn state(p: pond.Pond, slot: u64) -> Vec<u8> {
+    let out = std.bytes.Bytes.new()
+    p.write(slot, mut out)
+    std.bytes.Bytes.into_vec(move out)
+}
+
+test "what you see of yourself is what the server will decide" (seed: u64, mut t: std.Tape) {
+    let p = pond.Pond.new(seed)
+    p.join(0, "Ana")
+    p.join(1, "Beto")
+    let c = Client.new()
+    c.state(state(p, 0))
+    // Moves and states take 5 steps to arrive.
+    let moves: Vec<Vec<u8>> = []
+    let states: Vec<Vec<u8>> = []
+    let bodies: Vec<pond.Body> = [c.body]
+    for n in 0..300u64 {
+        let buttons = t.pick(32).to_u8()
+        let seq = c.move_(buttons)
+        bodies.push(c.body)
+        moves.push([1, (seq & 255).to_u8(), (seq >> 8).to_u8(), buttons])
+        if n >= 5 { p.input(0, moves[n - 5]) }
+        p.tick()
+        states.push(state(p, 0))
+        if n >= 5 && n % 2 == 0 {
+            let before = c.body
+            c.state(states[n - 5])
+            assert c.body == before
+        }
+        // The server is where the page was, 5 moves ago.
+        assert p.hunters[0].body == bodies[p.hunters[0].ack.to_u64()]
+    }
+}
+
+test "a wrong position is corrected little by little" {
+    let p = pond.Pond.new(1)
+    p.join(0, "Ana")
+    let c = Client.new()
+    c.state(state(p, 0))
+    for _ in 0..3 { let _ = c.move_(pond.RIGHT) }
+    let (seen, _) = c.shown(256)
+    // The server never got those moves, and says it used them.
+    p.hunters[0].ack = 3
+    c.state(state(p, 0))
+    assert c.body.x == p.hunters[0].body.x
+    let (now, _) = c.shown(256)
+    assert now == seen
+    for _ in 0..40 { let _ = c.move_(0) }
+    let (later, _) = c.shown(256)
+    assert (later - c.body.x).abs() < pond.UNIT
+}
+
+test "moves are counted past the limit of their number" {
+    let p = pond.Pond.new(1)
+    p.join(0, "Ana")
+    let c = Client.new()
+    c.state(state(p, 0))
+    c.seq = 65_530
+    p.hunters[0].ack = 65_530
+    for _ in 0..20 {
+        let seq = c.move_(pond.LEFT)
+        p.input(0, [1, (seq & 255).to_u8(), (seq >> 8).to_u8(), pond.LEFT])
+        p.tick()
+    }
+    c.state(state(p, 0))
+    assert c.seq == 14 && c.body == p.hunters[0].body
+}
+
+test "drawing stays inside the canvas, whatever arrives" (seed: u64, mut t: std.Tape) {
+    let size = (WIDTH * HEIGHT).to_u64()
+    let px: Vec<u32> = Vec.filled(size + 64, 7)
+    let back: Vec<u32> = Vec.filled(size, 0)
+    paint(mut back)
+    let p = pond.Pond.new(seed)
+    for i in 0..8u64 { p.join(i, "Ñandú ${i}") }
+    let c = Client.new()
+    for _ in 0..30 {
+        let b = state(p, t.pick(8))
+        for _ in 0..t.pick(4) { b[7 + t.pick(b.len() - 7)] = t.pick(256).to_u8() }
+        c.state(b)
+        let _ = c.move_(t.pick(32).to_u8())
+        draw(mut c, mut px.slice_mut(0, size), back, t.pick(300).to_u32(), t.pick(300).to_u32(), t.pick(200).to_u32())
+        p.tick()
+    }
+    for i in size..size + 64 { assert px[i] == 7 }
+}
+
+test "the canvas is a copy of the pond without hunters" {
+    let size = (WIDTH * HEIGHT).to_u64()
+    let back: Vec<u32> = Vec.filled(size, 0)
+    paint(mut back)
+    for c in back { assert (c >> 24) == 255 }
+}

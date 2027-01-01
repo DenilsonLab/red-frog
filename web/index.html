@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Caza de ranas</title>
+<meta name="description" content="Caza ranas con tus amigos en el mismo estanque. Gana quien tenga más puntos en 90 segundos.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#247c82">
+<!-- The match server. Empty means this same host, on port 9443. -->
+<meta name="red-sync" content="">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="game.js"></script>
+</head>
+<body data-screen="loading">
+<header id="hud">
+  <p id="clock" role="timer" aria-label="Tiempo que queda"></p>
+  <ol id="scores" aria-label="Puntos"></ol>
+</header>
+
+<main>
+  <h1 class="unseen">Caza de ranas</h1>
+  <canvas id="pond" width="480" height="270" tabindex="-1" aria-label="El estanque, visto desde arriba"></canvas>
+
+  <section id="menu" class="pad" aria-label="Jugar">
+    <canvas id="title" width="168" height="44" aria-hidden="true"></canvas>
+    <form id="play" novalidate>
+      <label for="name">Tu nombre</label>
+      <input id="name" maxlength="12" autocomplete="nickname" spellcheck="false" enterkeyhint="done" required>
+      <button id="create" type="submit" class="main">Crear una sala</button>
+      <label for="code">O entra con un código</label>
+      <div class="pair">
+        <input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD" enterkeyhint="go">
+        <button id="join" type="submit">Entrar</button>
+      </div>
+      <p id="problem" role="alert"></p>
+    </form>
+  </section>
+
+  <section id="results" class="pad" aria-labelledby="winner" tabindex="-1">
+    <h2 id="winner"></h2>
+    <ol id="ranking"></ol>
+    <button id="again" class="main">Otra partida</button>
+    <button id="exit">Salir</button>
+  </section>
+
+  <p id="notice" role="status"></p>
+</main>
+
+<section id="lobby" aria-label="Sala">
+  <p>Sala <strong id="room"></strong></p>
+  <button id="share">Copiar enlace</button>
+  <button id="start" class="main">Empezar</button>
+  <p id="wait" role="status"></p>
+</section>
+
+<footer id="controls" aria-hidden="true">
+  <div id="stick"><i></i></div>
+  <button id="throw" tabindex="-1">Red</button>
+</footer>
+<p id="help">Muévete con las flechas o WASD. Lanza la red con la barra espaciadora.</p>
+</body>
+</html>

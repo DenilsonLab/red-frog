@@ -1,0 +1,201 @@
+/* The page is the pond: its colors are the ones of client/draw.blood. */
+:root {
+  --deep: #1a5c68;
+  --water: #247c82;
+  --foam: #e6f6f2;
+  --ink: #12333a;
+  --leaf: #a9d77c;
+  --leaf-rim: #32703a;
+  --straw: #f6cf6a;
+  --straw-rim: #7a4f16;
+  --unit: 8px;
+  --stage: min(100vw, calc((100dvh - 19 * var(--unit)) * 16 / 9));
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { height: 100%; }
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  display: grid;
+  grid-template-rows: auto auto auto 1fr;
+  justify-items: center;
+  background: var(--deep);
+  color: var(--foam);
+  font: 600 1rem/1.4 ui-rounded, "Hiragino Maru Gothic ProN", "Arial Rounded MT Bold", Nunito, "Trebuchet MS", sans-serif;
+  touch-action: manipulation;
+  overscroll-behavior: none;
+}
+
+p, h2, ol { margin: 0; padding: 0; }
+ol { list-style: none; }
+
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* Controls */
+
+button, input { font: inherit; color: var(--ink); min-height: 44px; border-radius: 12px; }
+
+button {
+  padding: 0 calc(2 * var(--unit));
+  border: 2px solid var(--leaf-rim);
+  background: var(--foam);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+button.main { background: var(--straw); border-color: var(--straw-rim); }
+button:hover { filter: brightness(1.05); }
+button:active { translate: 0 1px; }
+button:disabled { filter: grayscale(.7); opacity: .65; cursor: default; }
+:focus-visible { outline: 3px solid var(--straw); outline-offset: 2px; }
+.pad :focus-visible { outline-color: var(--ink); }
+
+input { width: 100%; padding: 0 calc(1.5 * var(--unit)); border: 2px solid var(--leaf-rim); background: #fff; }
+input::placeholder { color: #6b8288; opacity: 1; }
+
+/* Above the pond */
+
+#hud {
+  width: var(--stage);
+  min-height: calc(6 * var(--unit));
+  padding: var(--unit);
+  display: flex;
+  align-items: center;
+  gap: calc(2 * var(--unit));
+}
+#clock { font-size: 1.75rem; line-height: 1; font-variant-numeric: tabular-nums; min-width: 2.6ch; }
+#clock:empty { display: none; }
+#clock.soon { color: var(--straw); }
+#scores { display: flex; flex-wrap: wrap; gap: 2px calc(1.5 * var(--unit)); min-width: 0; }
+#scores li { display: flex; align-items: center; gap: 6px; }
+#scores .you { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.away { opacity: .55; }
+b { font-variant-numeric: tabular-nums; }
+
+/* The straw hat of each player */
+.hat {
+  flex: none;
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  border: 2px solid var(--straw-rim);
+  background: radial-gradient(circle, #eec870 0 22%, var(--ribbon) 24% 52%, #eec870 55%);
+}
+
+/* The pond */
+
+main { position: relative; width: var(--stage); aspect-ratio: 16 / 9; }
+#pond { display: block; width: 100%; height: 100%; image-rendering: pixelated; touch-action: none; outline: none; }
+
+/* A lily pad, with its notch, for the menu and the results */
+.pad {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  translate: -50% -50%;
+  width: 408px;
+  height: 408px;
+  padding: 42px 66px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--ink);
+  outline: none;
+  isolation: isolate;
+}
+.pad::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 50%;
+  border: 6px solid var(--leaf-rim);
+  background: repeating-conic-gradient(from 12deg, #9ccb70 0 1.2deg, var(--leaf) 1.2deg 30deg);
+  /* The notch points up and to the right. */
+  mask: conic-gradient(from 38deg, transparent 0 17deg, #000 17deg);
+}
+
+#title { width: 252px; height: 66px; image-rendering: pixelated; margin-bottom: 8px; }
+form { width: 100%; display: grid; gap: 5px; }
+form .main { margin: 5px 0 6px; }
+label { font-size: .9375rem; line-height: 1.25; }
+.pair { display: grid; grid-template-columns: 1fr auto; gap: var(--unit); padding: 0 var(--unit); }
+#code { text-transform: uppercase; letter-spacing: .12em; }
+#problem { min-height: 1.25em; line-height: 1.25; font-size: .9375rem; text-align: center; padding: 0 calc(3 * var(--unit)); color: #8c1d18; }
+
+#results { padding-top: 62px; gap: 6px; }
+#results h2 { font-size: 1.5rem; line-height: 1.15; text-align: center; text-wrap: balance; margin-bottom: 4px; }
+#ranking { width: 200px; margin-bottom: auto; }
+#ranking li { display: flex; align-items: center; gap: var(--unit); line-height: 1.45; }
+#ranking b { margin-left: auto; }
+#results button { width: 176px; }
+#results #exit { width: 120px; margin-bottom: 34px; }
+
+#notice {
+  position: absolute;
+  inset: auto auto calc(2 * var(--unit)) 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: 92%;
+  padding: 6px calc(2 * var(--unit));
+  border-radius: 12px;
+  background: var(--ink);
+  text-align: center;
+}
+#notice:empty { display: none; }
+
+/* Under the pond */
+
+#lobby { width: var(--stage); padding: var(--unit); display: flex; flex-wrap: wrap; align-items: center; gap: var(--unit) calc(1.5 * var(--unit)); }
+#room { font-size: 1.5rem; line-height: 1; letter-spacing: .1em; margin-left: 4px; user-select: all; }
+#help { padding: var(--unit); text-align: center; }
+
+#controls { display: none; width: 100%; grid-row: 4; }
+#stick, #throw { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#stick { position: relative; width: 148px; height: 148px; border-radius: 50%; border: 3px solid #6fb9b4; background: var(--water); }
+#stick i { position: absolute; inset: 42px; border-radius: 50%; background: var(--leaf); border: 3px solid var(--leaf-rim); }
+#throw { width: 116px; height: 116px; border-radius: 50%; font-size: 1.25rem; background: conic-gradient(var(--foam) var(--ready, 100%), #7fb5b3 0); border: 5px solid var(--straw-rim); }
+
+/* What each moment shows */
+
+body:not([data-screen=menu]) #menu,
+body:not([data-screen=results]) #results,
+body:not([data-screen=lobby]) #lobby,
+body:is([data-screen=menu], [data-screen=loading], [data-screen=results]) #help { display: none; }
+body:is([data-screen=menu], [data-screen=loading]) #hud { visibility: hidden; }
+
+@media (pointer: coarse) {
+  :root { --stage: 100vw; }
+  #help { display: none; }
+  body:is([data-screen=lobby], [data-screen=playing]) #controls {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    align-self: end;
+    padding: calc(2 * var(--unit)) calc(3 * var(--unit)) max(calc(2 * var(--unit)), env(safe-area-inset-bottom));
+  }
+  /* On its side, the pond takes the screen and the hands go over it. */
+  @media (orientation: landscape) {
+    :root { --stage: min(100vw, calc(100dvh * 16 / 9)); }
+    body { grid-template-rows: auto; place-content: center; }
+    #hud { position: fixed; z-index: 2; inset: 0 auto auto 0; width: 100%; padding: 4px max(12px, env(safe-area-inset-left)); text-shadow: 0 0 3px var(--ink), 0 0 3px var(--ink), 0 1px 0 var(--ink); pointer-events: none; }
+    #lobby { position: fixed; z-index: 2; inset: auto auto 6px 50%; translate: -50% 0; width: max-content; max-width: calc(100vw - 330px); justify-content: center; border-radius: 16px; background: var(--deep); }
+    body:is([data-screen=lobby], [data-screen=playing]) #controls { position: fixed; inset: auto 0 0; pointer-events: none; }
+    #stick, #throw { pointer-events: auto; opacity: .82; }
+  }
+}
+
+/* A phone in its natural position: the menu is larger than the pond, and hangs over it. */
+@media (max-width: 760px) and (orientation: portrait) {
+  body:is([data-screen=menu], [data-screen=results]) main { margin-top: max(calc((100dvh - 56.25vw) / 2 - 90px), 80px); }
+  .pad { scale: min(1, calc(100vw / 424px)); }
+}
+/* A short screen: the pad keeps its place and gets smaller. */
+@media (max-height: 470px) { .pad { scale: .86; } }
+@media (max-height: 380px) { .pad { scale: .8; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  body[data-screen=results] .pad { animation: float-in .45s cubic-bezier(.2, .9, .3, 1.1); }
+  @keyframes float-in { from { rotate: -14deg; opacity: 0; } }
+}

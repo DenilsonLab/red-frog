@@ -1,0 +1,77 @@
+/// Functions called by the page.
+namespace client
+
+@export("hunt_size")
+pub fn web_size() -> u32 { std.mem.size_of<Client>().to_u32() }
+
+@export("hunt_pond_size")
+pub fn web_pond_size() -> u32 { std.mem.size_of<pond.Pond>().to_u32() }
+
+@export("hunt_paint")
+pub fn web_paint(mut px: [u32]) { paint(mut px) }
+
+/// A new room, or back to one.
+@export("hunt_reset")
+pub fn web_reset(mut c: Client) { c = Client.new() }
+
+@export("hunt_state")
+pub fn web_state(mut c: Client, bytes: [u8]) { c.state(bytes) }
+
+/// Returns the number of the move, to send it.
+@export("hunt_move")
+pub fn web_move(mut c: Client, buttons: u32) -> u32 { c.move_((buttons & 31).to_u8()).to_u32() }
+
+@export("hunt_draw")
+pub fn web_draw(mut c: Client, mut px: [u32], back: [u32], seen: u32, step: u32, ms: u32) { draw(mut c, mut px, back, seen, step, ms) }
+
+/// A pond without hunters, behind the menu.
+@export("hunt_quiet")
+pub fn web_quiet(mut p: pond.Pond, seed: u32) { p = pond.Pond.new(seed.to_u64()) }
+
+@export("hunt_quiet_step")
+pub fn web_quiet_step(mut p: pond.Pond, mut c: Client) {
+    p.tick()
+    let out = std.bytes.Bytes.new()
+    p.write(0, mut out)
+    c.state(out.view_of())
+}
+
+@export("hunt_phase")
+pub fn web_phase(c: Client) -> u32 { c.new.phase.to_u32() }
+
+/// Steps left of the match, or since it ended.
+@export("hunt_left")
+pub fn web_left(c: Client) -> u32 { c.new.left.to_u32() }
+
+@export("hunt_you")
+pub fn web_you(c: Client) -> u32 { c.new.you.to_u32() }
+
+/// Steps until your net is ready.
+@export("hunt_cool")
+pub fn web_cool(c: Client) -> u32 { c.body.cool.to_u32() }
+
+/// 0: nobody in this seat. 1: somebody. 2: somebody whose connection is cut.
+@export("hunt_seat")
+pub fn web_seat(c: Client, slot: u32) -> u32 {
+    let h = c.new.hunters[slot.to_u64() % pond.SEATS]
+    if !h.here { 0 } else if h.online { 1 } else { 2 }
+}
+
+@export("hunt_score")
+pub fn web_score(c: Client, slot: u32) -> u32 { c.new.hunters[slot.to_u64() % pond.SEATS].score.to_u32() }
+
+/// Copies the name, in UTF-8, and returns its length.
+@export("hunt_name")
+pub fn web_name(c: Client, slot: u32, mut out: [u8]) -> u32 {
+    let h = c.new.hunters[slot.to_u64() % pond.SEATS]
+    if out.len < h.size { return 0 }
+    for i in 0..h.size { out[i] = h.letters[i] }
+    h.size.to_u32()
+}
+
+/// Words with the pixel letters of `redraw`, for the title.
+@export("hunt_text")
+pub fn web_text(mut px: [u32], w: i32, h: i32, x: i32, y: i32, scale: i32, words: [u8], color: u32) {
+    let s = redraw.Size { w: w.to_i64(), h: h.to_i64() }
+    redraw.text(mut px, s, x.to_i64(), y.to_i64(), scale.to_i64(), std.text.from_utf8_slice(words) ?? "", color)
+}

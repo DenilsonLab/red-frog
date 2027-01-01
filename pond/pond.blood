@@ -51,7 +51,7 @@ priv fn inside(x: i64, y: i64) -> (i64, i64) {
 priv fn far2(ax: i64, ay: i64, bx: i64, by: i64) -> i64 { (ax - bx) * (ax - bx) + (ay - by) * (ay - by) }
 
 /// What changes only with the moves of its hunter. The page runs the same steps.
-@derive(Copy, Eq, Show)
+@repr(C) @derive(Copy, Eq, Show)
 pub struct Body {
     pub x: i64,
     pub y: i64,
@@ -107,7 +107,7 @@ pub fn Body.step(mut b: Body, buttons: u8) -> bool {
 /// Steps that a hunter with a bad connection can recover at once.
 pub const SAVED: u64 = 4
 
-@derive(Copy)
+@repr(C) @derive(Copy)
 pub struct Hunter {
     pub here: bool = false,
     pub online: bool = false,
@@ -126,7 +126,7 @@ pub struct Hunter {
 
 pub fn Hunter.name(h: Hunter) -> str { std.text.from_utf8_slice(h.letters[0..std.num.min(h.size, 48)]) ?? "" }
 
-@derive(Copy)
+@repr(C) @derive(Copy)
 pub struct Frog {
     pub here: bool = false,
     pub gold: bool = false,
@@ -153,6 +153,7 @@ pub fn Frog.height(f: Frog) -> u64 {
     std.num.min(4 * 15 * done * (f.leap - done) / (f.leap * f.leap), 15)
 }
 
+@repr(C) @derive(Copy)
 pub struct Pond {
     pub phase: u8,
     /// Steps left of the match, or steps since it ended.

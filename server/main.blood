@@ -1,0 +1,53 @@
+namespace caza_ranas
+
+/// The match server of the frog hunt.
+@derive(cli.Command)
+struct Options {
+    @cli.Command(default: "9443", value_name: "PORT", help: "port to listen on") port: u16,
+    @cli.Command(value_name: "FILE", help: "certificate chain, in PEM; without it, nothing is encrypted") cert: Option<str>,
+    @cli.Command(value_name: "FILE", help: "private key of the certificate, in PEM") key: Option<str>,
+    @cli.Command(value_name: "URL", help: "origin of another host whose pages can play, such as https://example.com") origin: Vec<str>,
+    @cli.Command(help: "listen on every network interface, and not only for this computer") public: bool,
+}
+
+/// The pond, as `red_sync` wants its games.
+struct Match { pond: pond.Pond }
+
+impl red_sync.Game for Match {
+    fn fresh(seed: u64) -> Self { Match { pond: pond.Pond.new(seed) } }
+    fn join(mut g: Self, slot: u64, name: str) { g.pond.join(slot, name) }
+    fn online(mut g: Self, slot: u64, yes: bool) { g.pond.online(slot, yes) }
+    fn leave(mut g: Self, slot: u64) { g.pond.leave(slot) }
+    fn input(mut g: Self, slot: u64, data: [u8]) { g.pond.input(slot, data) }
+    fn tick(mut g: Self) { g.pond.tick() }
+    fn write(g: Self, slot: u64, mut out: std.bytes.Bytes) { g.pond.write(slot, mut out) }
+}
+
+priv struct Stop { why: str }
+
+fn run(o: Options) needs { std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Random, std.sys.Signals, std.sys.Stdio, tls.Tls } fails { Stop } {
+    let config = red_sync.Config { port: o.port, public: o.public, origins: o.origin.clone() }
+    match (o.cert, o.key) {
+        (.Some(cert), .Some(key)) => {
+            config.cert = std.sys.Fs.read(cert) catch { _ => fail Stop { why: "can't read $cert" } }
+            config.key = std.sys.Fs.read(key) catch { _ => fail Stop { why: "can't read $key" } }
+        },
+        (.None, .None) => if o.public { fail Stop { why: "--public needs --cert and --key" } },
+        _ => fail Stop { why: "--cert and --key go together" },
+    }
+    try { red_sync.serve<Match>(move config)? } catch {
+        std.sys.IoError { path, .. } => fail Stop { why: "can't listen on $path: is the port in use?" },
+        _ => fail Stop { why: "the certificate or the key isn't valid, or they don't go together" },
+    }
+}
+
+fn main() -> u8 needs { std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Random, std.sys.Signals, std.sys.Stdio } {
+    try {
+        let options = cli.parse<Options>(std.os.args())?
+        provide { tls.awslc.Sys, tls.awslc.Live } { run(options)? }
+        0
+    } catch {
+        Stop { why } => { std.sys.Stdio.eprintln("caza-ranas: $why"); 1 },
+        u => cli.report(u),
+    }
+}

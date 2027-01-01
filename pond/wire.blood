@@ -2,7 +2,7 @@
 namespace pond
 
 /// What a page knows: everything that is seen, but not why it happens.
-@derive(Copy)
+@repr(C) @derive(Copy)
 pub struct View {
     pub phase: u8 = 0,
     pub left: u64 = 0,
@@ -14,7 +14,7 @@ pub struct View {
 }
 
 /// A frog as it is seen.
-@derive(Copy)
+@repr(C) @derive(Copy)
 pub struct Seen {
     pub here: bool = false,
     pub gold: bool = false,

@@ -1,1 +1,8 @@
-Workspace { members: ["pond"] }
+Workspace {
+    members: ["pond", "client", "server"]
+    grants: [
+        Grant { via: ["red_sync", "http"], source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Grant { via: ["red_sync", "http", "schedule"], source: .Blood, caps: [.Clock] }
+        Grant { via: ["red_sync", "tls.io"], source: .Blood, caps: [.Fs, .Net] }
+    ]
+}

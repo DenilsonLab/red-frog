@@ -1,0 +1,108 @@
+/// What the page knows, and your own hunter ahead of the server.
+namespace client
+
+pub const WIDTH: i64 = 480
+pub const HEIGHT: i64 = 270
+
+/// Moves kept to repeat them over what the server says: two seconds.
+priv const KEPT: u64 = 64
+
+/// Something that is seen for a moment: points that go up, or a splash.
+@repr(C) @derive(Copy)
+priv struct Pop {
+    points: u64 = 0,
+    x: i64 = 0,
+    y: i64 = 0,
+    /// In milliseconds.
+    age: u32 = 10_000,
+}
+
+@repr(C) @derive(Copy)
+pub struct Client {
+    pub ready: bool,
+    pub old: pond.View,
+    pub new: pond.View,
+    /// Your hunter with every move so far, and one step before.
+    pub body: pond.Body,
+    pub last: pond.Body,
+    pub seq: u16,
+    priv moves: [u8; 64],
+    /// How far from `body` it is drawn, after a correction. It fades away.
+    priv off_x: i64,
+    priv off_y: i64,
+    priv pops: [Pop; 16],
+    priv pop: u64,
+    priv clock: u32,
+}
+
+pub fn Client.new() -> Client {
+    let body = pond.Body.at(0, 0)
+    Client {
+        ready: false, old: pond.View {}, new: pond.View {}, body, last: body, seq: 0, moves: [0; 64],
+        off_x: 0, off_y: 0, pops: [Pop {}; 16], pop: 0, clock: 0,
+    }
+}
+
+priv fn Client.burst(mut c: Client, points: u64, x: i64, y: i64) {
+    c.pops[c.pop % 16] = Pop { points, x, y, age: 0 }
+    c.pop = (c.pop + 1) % 16
+}
+
+/// Moves one step without waiting for anybody. Returns the number of the move, for the server.
+pub fn Client.move_(mut c: Client, buttons: u8) -> u16 {
+    c.seq = (c.seq.to_u64() + 1 & 0xffff).to_u16()
+    c.moves[c.seq.to_u64() % KEPT] = buttons
+    c.last = c.body
+    let _ = c.body.step(buttons)
+    c.off_x = c.off_x * 7 / 8
+    c.off_y = c.off_y * 7 / 8
+    c.seq
+}
+
+/// Takes what the server says. Your hunter continues from there, with the moves that the server
+/// hasn't used yet.
+pub fn Client.state(mut c: Client, bytes: [u8]) {
+    let .Some(v) = pond.View.read(bytes) else { return }
+    if c.ready {
+        for i in 0..pond.SEATS {
+            let (a, b) = (c.new.hunters[i], v.hunters[i])
+            if a.here && b.here && b.score > a.score { c.burst(b.score - a.score, b.body.nx, b.body.ny) }
+        }
+        for i in 0..pond.FROGS {
+            let f = c.new.frogs[i]
+            if f.here && !v.frogs[i].here { c.burst(0, f.x, f.y) }
+        }
+    }
+    c.old = if c.ready { c.new } else { v }
+    c.new = v
+    let mine = v.hunters[v.you]
+    if !mine.here { c.ready = true; return }
+    let (was_x, was_y) = (c.body.x + c.off_x, c.body.y + c.off_y)
+    let missing = (c.seq.to_u64() + 0x1_0000 - v.ack.to_u64()) & 0xffff
+    let body = mine.body
+    let last = body
+    // More than what is kept: this page was asleep, and its old moves don't matter.
+    if missing < KEPT {
+        for k in 0..missing {
+            last = body
+            let _ = body.step(c.moves[(v.ack.to_u64() + 1 + k) % KEPT])
+        }
+    }
+    if c.ready {
+        c.off_x = was_x - body.x
+        c.off_y = was_y - body.y
+        // Too far to glide, such as after coming back.
+        if c.off_x.abs() + c.off_y.abs() > 80 * pond.UNIT { c.off_x = 0; c.off_y = 0 }
+    }
+    c.body = body
+    c.last = last
+    c.ready = true
+}
+
+/// `a` to `b`, with `t` from 0 to 256.
+priv fn mix(a: i64, b: i64, t: u32) -> i64 { a + (b - a) * std.num.min(t, 256).to_i64() / 256 }
+
+/// Where your hunter is drawn, `t` / 256 of the way into the current step.
+pub fn Client.shown(c: Client, t: u32) -> (i64, i64) {
+    (mix(c.last.x, c.body.x, t) + c.off_x, mix(c.last.y, c.body.y, t) + c.off_y)
+}

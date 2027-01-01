@@ -1,0 +1,13 @@
+/// The match server of the frog hunt.
+Package {
+    name: "caza_ranas"
+    version: "0.1.0"
+    entry: "caza_ranas.main"
+    caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio]
+    deps: [
+        Dep { name: "pond", source: .Path { path: "../pond" }, caps: [] }
+        Dep { name: "red_sync", source: .Git { url: "file:///home/user/red-sync", tag: "v0.1.0", path: "red_sync" }, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio] }
+        Dep { name: "tls", source: .Blood, caps: [.Fs] }
+        Dep { name: "tls.awslc", source: .Blood, caps: [.Fs, .Random], allow_ffi: true }
+    ]
+}
